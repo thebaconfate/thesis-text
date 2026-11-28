@@ -1764,7 +1764,7 @@ single source. Additionally, RxROS is not supported in micro-ROS due to RxROS
 being implemented in C++/Python whilst micro-ROS only provides support in C,
 which limits its usability~\cite{Larsen2021, belsare2023microros}.
 \par
-Since micro-ROS only supports C, and existing Remus implementations are in Rust
+Since micro-ROS only supports C and existing Remus implementations are in Rust
 or Racket~\cite{descheemaeker2023compilation, oeyen2026personal}, the first
 contribution of this thesis is a C port of Remus (\cref{ch:mu-remus}) so the
 bytecode of Haai can be run on MCUs. This solves running micro-ROS nodes.
@@ -2101,11 +2101,16 @@ interfaces for the ROS communication, as will be shown in
 \par
 Now that tierless programming is introduced in Haai and we can denote
 interactions with hardware, we still need somewhere to run the Remus bytecode.
-As we have discussed in \cref{sec:revisiting-the-problem-statement}, a Racket runtime is not small enough to be
-flashed onto a microcontroller that supports micro-ROS. Additionally, micro-ROS is not fully
-supported by Rust either, so we cannot use the Rust implementation of Remus.
-This means that we need to create a new implementation of Remus in C.
-
+As we have discussed in \cref{sec:revisiting-the-problem-statement}, micro-ROS
+only provides an API in C. As a consequence, this makes the existing Remus
+implementations unsuitable to run on the MCU. While this could be circumvented
+by using a C FFI that Racket provides, it does not solve the fact that some
+MCUs may not have enough memory to run a Racket runtime. In theory, we could use
+the Rust implementation and use its FFI to map to the micro-ROS API; however, the
+Rust implementation uses an outdated ISA, and it would introduce a lot of
+maintenance work as there is no official Rust support for micro-ROS. The
+bindings to its C API, including those for every generated message type, would
+have to be written and maintained by hand.
 \chapter{$\mu$-Remus}
 \label{ch:mu-remus}
 \section{Haai \& Remus}
