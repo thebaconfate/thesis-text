@@ -2110,8 +2110,10 @@ the Rust implementation and use its FFI to map to the micro-ROS API; however, th
 Rust implementation uses an outdated ISA, and it would introduce a lot of
 maintenance work as there is no official Rust support for micro-ROS. The
 bindings to its C API, including those for every generated message type, would
-have to be written and maintained by hand.
+have to be written and maintained by hand. To solve these issues a new C
+implementation of Remus is presented: $\mu$-Remus.
 \chapter{$\mu$-Remus}
+
 \label{ch:mu-remus}
 \section{Haai \& Remus}
 \label{sec:haai-and-remus}
