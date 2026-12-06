@@ -2139,60 +2139,60 @@ result on its screen. When \cref{lst:demo-program} is compiled into bytecode, th
 up per tier, mcu as shown in \cref{lst:mcu-tier-remus} and pc as shown in \cref{lst:pc-tier-remus}.
 \begin{listing}[htbp]
 	\begin{lstlisting}[language=Haai, morekeywords={deftier}, otherkeywords={\#:in,\#:out}]
-(defr (product-sum x y)       ; usable on any tier
+(defr (product-sum x y)
     (def s (+ x y))
     (def p (* x y))
     (out s p))
 
 (deftier mcu #:in (potentiometer) #:out (screen-sum screen-prod)
-    (def pot potentiometer)   ; exported to pc
-    (def screen-sum sum)      ; sum comes from pc
-    (def screen-prod prod))   ; prod comes from pc
+    (def pot potentiometer)
+    (def screen-sum sum)
+    (def screen-prod prod))
 
 (deftier pc
-    (def (sum prod) (product-sum pot time))) ; pot comes from mcu\end{lstlisting}
+    (def (sum prod) (product-sum pot time)))\end{lstlisting}
 	\caption{The demo program in Haai}
 	\label{lst:demo-program}
 \end{listing}
 \begin{listing}[htbp]
 	\begin{lstlisting}[language=Haai]
 ((main@0-3 0 3
-   #()                                ; no deployments
-   #((i-lookup potentiometer)         ; r1: device input
-     (i-lookup sum)                   ; r2: imported from pc
-     (i-lookup prod)                  ; r3: imported from pc
-     (i-sink (rref 1) 1)              ; exports pot
-     (i-sink (rref 2) 2)              ; screen-sum
-     (i-sink (rref 3) 3))))           ; screen-prod\end{lstlisting}
+   #()
+   #((i-lookup potentiometer)
+     (i-lookup sum)
+     (i-lookup prod)
+     (i-sink (rref 1) 1)
+     (i-sink (rref 2) 2)
+     (i-sink (rref 3) 3))))\end{lstlisting}
 	\caption{Remus bytecode of the mcu tier of the demo program}
 	\label{lst:mcu-tier-remus}
 \end{listing}
 \begin{listing}[htbp]
 	\begin{lstlisting}[language=Haai]
 ((product-sum@2-2 2 2
-   #((i-allocmono +@2-1)              ; d1: deployment of +
-     (i-allocmono *@2-1))             ; d2: deployment of *
-   #((i-supply (src 1) (dref 1) 1)    ; r1: x as input 1 of +
-     (i-supply (src 2) (dref 1) 2)    ; r2: y as input 2 of +
-     (i-react (dref 1))               ; r3: + reacts
-     (i-consume (dref 1) 1)           ; r4: s, the output of +
-     (i-supply (src 1) (dref 2) 1)    ; r5: x as input 1 of *
-     (i-supply (src 2) (dref 2) 2)    ; r6: y as input 2 of *
-     (i-react (dref 2))               ; r7: * reacts
-     (i-consume (dref 2) 1)           ; r8: p, the output of *
-     (i-sink (rref 4) 1)              ; s to sink 1
-     (i-sink (rref 8) 2)))            ; p to sink 2
+   #((i-allocmono +@2-1)
+     (i-allocmono *@2-1))
+   #((i-supply (src 1) (dref 1) 1)
+     (i-supply (src 2) (dref 1) 2)
+     (i-react (dref 1))
+     (i-consume (dref 1) 1)
+     (i-supply (src 1) (dref 2) 1)
+     (i-supply (src 2) (dref 2) 2)
+     (i-react (dref 2))
+     (i-consume (dref 2) 1)
+     (i-sink (rref 4) 1)
+     (i-sink (rref 8) 2)))
  (main@0-2 0 2
-   #((i-allocmono product-sum@2-2))   ; d1: deployment of product-sum
-   #((i-lookup pot)                   ; r1: imported from mcu
-     (i-lookup time)                  ; r2: the PC's own clock
+   #((i-allocmono product-sum@2-2))
+   #((i-lookup pot)
+     (i-lookup time)
      (i-supply (rref 1) (dref 1) 1)
      (i-supply (rref 2) (dref 1) 2)
      (i-react (dref 1))
-     (i-consume (dref 1) 1)           ; r6: sum
-     (i-consume (dref 1) 2)           ; r7: prod
-     (i-sink (rref 6) 1)              ; exports sum
-     (i-sink (rref 7) 2))))           ; exports prod\end{lstlisting}
+     (i-consume (dref 1) 1)
+     (i-consume (dref 1) 2)
+     (i-sink (rref 6) 1)
+     (i-sink (rref 7) 2))))\end{lstlisting}
 	\caption{Remus bytecode of the pc tier of the demo program}
 	\label{lst:pc-tier-remus}
 \end{listing}
