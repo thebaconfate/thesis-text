@@ -2132,29 +2132,31 @@ Remus VM to C, understanding the ISA of Remus is necessary. To illustrate the
 bytecode, an example Haai program is introduced in \cref{lst:demo-program}.
 \begin{listing}[htbp]
     \begin{lstlisting}[language=Haai, morekeywords={deftier}, otherkeywords={\#:in,\#:out}]
-    (defr (product-sum x y)
+(defr (product-sum x y)
     (def s (+ x y))
     (def p (* x y))
     (out s p))
 
-    (deftier mcu #:in (potentiometer) #:out (screen-sum screen-prod)
+(deftier mcu #:in (potentiometer) #:out (screen-sum screen-prod)
     (def pot potentiometer)
     (def screen-sum sum)
     (def screen-prod prod))
 
-    (deftier pc
-    (def (sum prod) (product-sum pot time))) \end{lstlisting}
+(deftier pc
+    (def (sum prod) (product-sum pot time)))\end{lstlisting}
     \caption{The demo program in Haai}
     \label{lst:demo-program}
 \end{listing}
-This program consists of
-two tiers: a tier that runs on a microcontroller \texttt{mcu} and another that
-runs on the \texttt{pc}. The mcu tier has a potentiometer as input and a
-screen split up into two outputs that it writes to. The mcu tier reads the
-potentiometer and publishes it to the pc. The pc computes the product and sum of
-the potentiometer and time and sends it back to the mcu, which displays the
-result on its screen. When \cref{lst:demo-program} is compiled into bytecode, the program is split
-up per tier, mcu as shown in \cref{lst:mcu-tier-remus} and pc as shown in \cref{lst:pc-tier-remus}.
+\par
+This program consists of two tiers: a tier that runs on a microcontroller
+\texttt{mcu} and another that runs on the \texttt{pc}. The mcu tier has a
+potentiometer as input and a screen split up into two outputs that it writes to.
+The mcu tier reads the potentiometer and publishes it to the pc. The pc computes
+the product and sum of the potentiometer and time and sends it back to the mcu,
+which displays the result on its screen. When \cref{lst:demo-program} is
+compiled into bytecode, the program is split up per tier, \texttt{mcu} as shown
+in \cref{lst:mcu-tier-remus} and \texttt{pc} as shown in
+\cref{lst:pc-tier-remus}.
 \begin{listing}[htbp]
 	\begin{lstlisting}[language=Haai]
 ((main@0-3 0 3
@@ -2168,6 +2170,7 @@ up per tier, mcu as shown in \cref{lst:mcu-tier-remus} and pc as shown in \cref{
 	\caption{Remus bytecode of the mcu tier of the demo program}
 	\label{lst:mcu-tier-remus}
 \end{listing}
+\par
 \begin{listing}[htbp]
 	\begin{lstlisting}[language=Haai]
 ((product-sum@2-2 2 2
@@ -2197,6 +2200,26 @@ up per tier, mcu as shown in \cref{lst:mcu-tier-remus} and pc as shown in \cref{
 	\caption{Remus bytecode of the pc tier of the demo program}
 	\label{lst:pc-tier-remus}
 \end{listing}
+The bytecode is essentially a list of reactor definitions, each with its name,
+the number of sources and sinks, its deployment instructions and its reaction
+instructions (the first and second group between \texttt{\#(} and \texttt{)}, or
+Racket vectors). Important to know is that deployments, or instantiations of
+reactor definitions, have their own memory that
+they read from and write to. This will be expanded on in \cref{sec:mu-remus-a-c-implementation}.
+\par
+The deployment instructions contain, for example, \texttt{i-allocmono}, \texttt{i-constant}
+and \texttt{i-copy}. These instructions run once and only during deployment.
+\texttt{i-allocmono} deploys a reactor used by the definition.  \texttt{i-constant} writes a literal value in a memory slot once during
+deployment, which allows a delayed value (\texttt{\^{}}) to have an initial value.
+\texttt{i-copy} does the same, but takes the value from a source instead of writing a literal.
+\par
+The reaction instructions contain the instructions that supply deployments with
+their values, fire off the computation of a deployment and save the results of the
+sinks of the deployment. These instructions are run every time a deployment
+reacts. The reaction instructions consist of, for example, \texttt{i-lookup},
+\texttt{i-supply}, \texttt{i-react}, \texttt{i-consume}, \texttt{i-sink},
+\texttt{i-write} and \texttt{i-write-once}.
+
 \section{ROS \& micro-ROS}
 \label{sec:ros-and-micro-ros}
 \section{Mapping RP to ROS \& micro-ROS}
