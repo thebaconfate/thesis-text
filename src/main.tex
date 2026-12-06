@@ -2129,7 +2129,25 @@ compiled into a $\mu$-Remus-compatible program.
 As we know, Haai compiles to Remus bytecode, giving its portability as it can be
 run on any Remus VM and does not depend on a language. Since we want to port the
 Remus VM to C, understanding the ISA of Remus is necessary. To illustrate the
-bytecode, an example Haai program is introduced in \cref{lst:demo-program}. This program consists of
+bytecode, an example Haai program is introduced in \cref{lst:demo-program}.
+\begin{listing}[htbp]
+    \begin{lstlisting}[language=Haai, morekeywords={deftier}, otherkeywords={\#:in,\#:out}]
+    (defr (product-sum x y)
+    (def s (+ x y))
+    (def p (* x y))
+    (out s p))
+
+    (deftier mcu #:in (potentiometer) #:out (screen-sum screen-prod)
+    (def pot potentiometer)
+    (def screen-sum sum)
+    (def screen-prod prod))
+
+    (deftier pc
+    (def (sum prod) (product-sum pot time))) \end{lstlisting}
+    \caption{The demo program in Haai}
+    \label{lst:demo-program}
+\end{listing}
+This program consists of
 two tiers: a tier that runs on a microcontroller \texttt{mcu} and another that
 runs on the \texttt{pc}. The mcu tier has a potentiometer as input and a
 screen split up into two outputs that it writes to. The mcu tier reads the
@@ -2137,23 +2155,6 @@ potentiometer and publishes it to the pc. The pc computes the product and sum of
 the potentiometer and time and sends it back to the mcu, which displays the
 result on its screen. When \cref{lst:demo-program} is compiled into bytecode, the program is split
 up per tier, mcu as shown in \cref{lst:mcu-tier-remus} and pc as shown in \cref{lst:pc-tier-remus}.
-\begin{listing}[htbp]
-	\begin{lstlisting}[language=Haai, morekeywords={deftier}, otherkeywords={\#:in,\#:out}]
-(defr (product-sum x y)
-    (def s (+ x y))
-    (def p (* x y))
-    (out s p))
-
-(deftier mcu #:in (potentiometer) #:out (screen-sum screen-prod)
-    (def pot potentiometer)
-    (def screen-sum sum)
-    (def screen-prod prod))
-
-(deftier pc
-    (def (sum prod) (product-sum pot time)))\end{lstlisting}
-	\caption{The demo program in Haai}
-	\label{lst:demo-program}
-\end{listing}
 \begin{listing}[htbp]
 	\begin{lstlisting}[language=Haai]
 ((main@0-3 0 3
