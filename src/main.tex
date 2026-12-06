@@ -2113,16 +2113,101 @@ bindings to its C API, including those for every generated message type, would
 have to be written and maintained by hand. To solve these issues a new C
 implementation of Remus is presented: $\mu$-Remus.
 \chapter{$\mu$-Remus}
-
 \label{ch:mu-remus}
+One of the goals is to be able to run a reactive program on a microcontroller.
+This has already been accomplished by a Rust port of the Remus VM.
+However, since we want to integrate Haai with the ROS ecosystem, a new C port of the VM has
+to be created, as the microcontroller part of ROS (micro-ROS) only provides a C
+API. First, we need to understand the existing Remus ISA that Haai
+compiles to, in order to create the Remus VM in C. Then we need to see how ROS and micro-ROS
+interact with each other. This is important for the cross-tier communication.
+Afterwards, we will present how we map RP to ROS and micro-ROS, followed by the
+design and implementation of $\mu$-Remus and how the Remus bytecode gets
+compiled into a $\mu$-Remus-compatible program.
 \section{Haai \& Remus}
 \label{sec:haai-and-remus}
-\section{ROS \& $\mu$-ROS}
-\label{sec:ros-and-mu-ros}
-\section{Mapping RP to ROS \& $\mu$-ROS}
-\label{sec:mapping-rp-to-ros-and-mu-ros}
+As we know, Haai compiles to Remus bytecode, giving its portability as it can be
+run on any Remus VM and does not depend on a language. Since we want to port the
+Remus VM to C, understanding the ISA of Remus is necessary. To illustrate the
+bytecode, an example Haai program is introduced in \cref{lst:demo-program}. This program consists of
+two tiers: a tier that runs on a microcontroller \texttt{mcu} and another that
+runs on the \texttt{pc}. The mcu tier has a potentiometer as input and a
+screen split up into two outputs that it writes to. The mcu tier reads the
+potentiometer and publishes it to the pc. The pc computes the product and sum of
+the potentiometer and time and sends it back to the mcu, which displays the
+result on its screen. When \cref{lst:demo-program} is compiled into bytecode, the program is split
+up per tier, mcu as shown in \cref{lst:mcu-tier-remus} and pc as shown in \cref{lst:pc-tier-remus}.
+\begin{listing}[htbp]
+	\begin{lstlisting}[language=Haai, morekeywords={deftier}, otherkeywords={\#:in,\#:out}]
+(defr (product-sum x y)       ; usable on any tier
+    (def s (+ x y))
+    (def p (* x y))
+    (out s p))
+
+(deftier mcu #:in (potentiometer) #:out (screen-sum screen-prod)
+    (def pot potentiometer)   ; exported to pc
+    (def screen-sum sum)      ; sum comes from pc
+    (def screen-prod prod))   ; prod comes from pc
+
+(deftier pc
+    (def (sum prod) (product-sum pot time))) ; pot comes from mcu\end{lstlisting}
+	\caption{The demo program in Haai}
+	\label{lst:demo-program}
+\end{listing}
+\begin{listing}[htbp]
+	\begin{lstlisting}[language=Haai]
+((main@0-3 0 3
+   #()                                ; no deployments
+   #((i-lookup potentiometer)         ; r1: device input
+     (i-lookup sum)                   ; r2: imported from pc
+     (i-lookup prod)                  ; r3: imported from pc
+     (i-sink (rref 1) 1)              ; exports pot
+     (i-sink (rref 2) 2)              ; screen-sum
+     (i-sink (rref 3) 3))))           ; screen-prod\end{lstlisting}
+	\caption{Remus bytecode of the mcu tier of the demo program}
+	\label{lst:mcu-tier-remus}
+\end{listing}
+\begin{listing}[htbp]
+	\begin{lstlisting}[language=Haai]
+((product-sum@2-2 2 2
+   #((i-allocmono +@2-1)              ; d1: deployment of +
+     (i-allocmono *@2-1))             ; d2: deployment of *
+   #((i-supply (src 1) (dref 1) 1)    ; r1: x as input 1 of +
+     (i-supply (src 2) (dref 1) 2)    ; r2: y as input 2 of +
+     (i-react (dref 1))               ; r3: + reacts
+     (i-consume (dref 1) 1)           ; r4: s, the output of +
+     (i-supply (src 1) (dref 2) 1)    ; r5: x as input 1 of *
+     (i-supply (src 2) (dref 2) 2)    ; r6: y as input 2 of *
+     (i-react (dref 2))               ; r7: * reacts
+     (i-consume (dref 2) 1)           ; r8: p, the output of *
+     (i-sink (rref 4) 1)              ; s to sink 1
+     (i-sink (rref 8) 2)))            ; p to sink 2
+ (main@0-2 0 2
+   #((i-allocmono product-sum@2-2))   ; d1: deployment of product-sum
+   #((i-lookup pot)                   ; r1: imported from mcu
+     (i-lookup time)                  ; r2: the PC's own clock
+     (i-supply (rref 1) (dref 1) 1)
+     (i-supply (rref 2) (dref 1) 2)
+     (i-react (dref 1))
+     (i-consume (dref 1) 1)           ; r6: sum
+     (i-consume (dref 1) 2)           ; r7: prod
+     (i-sink (rref 6) 1)              ; exports sum
+     (i-sink (rref 7) 2))))           ; exports prod\end{lstlisting}
+	\caption{Remus bytecode of the pc tier of the demo program}
+	\label{lst:pc-tier-remus}
+\end{listing}
+\section{ROS \& micro-ROS}
+\label{sec:ros-and-micro-ros}
+\section{Mapping RP to ROS \& micro-ROS}
+\label{sec:mapping-rp-to-ros-and-micro-ros}
 \section{$\mu$-Remus: A C implementation}
 \label{sec:mu-remus-a-c-implementation}
+Before starting the implementation of $\mu$-Remus, some considerations have to be
+made. Since the port is being built to support microcontrollers, we want to avoid
+dynamic memory allocations during runtime, as this can cause the program to
+crash if the microcontroller runs out of memory. This means that all the
+necessary memory has to be allocated during initialization and the required
+memory should be known ahead of time.
 \section{Haai to CHaai}
 \label{sec:haai-to-chaai}
 % TODO: decide on the name: CHaai or micro-remusc (replaces CHaai/src/chaai.rkt). Also affects the section titles in Evaluation.
@@ -2130,8 +2215,8 @@ implementation of Remus is presented: $\mu$-Remus.
 % TODO: explain the codegen here: each #:in/#:out name becomes a C function to fill in (haai_read_<name>, haai_write_<name>), so device code stays out of the runtime. Same approach as the EmFRP I/O skeleton (sec:emfrp).
 \chapter{Programming Robots with Reactors}
 \label{ch:programming-robots-with-reactors}
-\section{Linking ROS and $\mu$-ROS}
-\label{sec:linking-ros-and-mu-ros}
+\section{Linking ROS and micro-ROS}
+\label{sec:linking-ros-and-micro-ros}
 \chapter{Evaluation}
 \label{ch:evaluation}
 \section{Evaluating Haai distribution}
