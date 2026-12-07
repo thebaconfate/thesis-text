@@ -612,7 +612,7 @@ Reactive Programming (RP) is a programming paradigm that suits these kinds of
 programs. Instead of writing code that explicitly updates values when something
 changes, the programmer declares how values depend on one another and the
 language takes care of propagating changes through those
-dependencies~\cite{bainomugisha2013survey}.
+dependencies~\cite{elliott1997fran, cooper2006frtime}.
 \par
 Embedded devices are prime examples of devices that spend their lifecycle
 reacting to their surroundings, often taking part in a much larger system.
@@ -652,7 +652,8 @@ Software nowadays is largely event-driven, meaning that programs spend most of
 their time reacting to incoming data. In imperative languages this is
 traditionally implemented with handlers, callbacks or the Observer pattern. The
 programmer registers a function with an event source and the runtime calls that
-function when that event occurs~\cite{gallaba2015callbacks, gamma1994design}.
+function when that event occurs~\cite{cooper2008thesis, gallaba2015callbacks,
+gamma1994design}.
 \par
 Unfortunately, this scales poorly as it gives rise to two problems: callback
 hell~\cite{edwards2009coherent, gallaba2015callbacks} and inversion of
@@ -710,7 +711,7 @@ def foo():
 Reactive Programming (RP) attempts to solve these problems~\cite{surveyRP2024}.
 RP is a declarative programming paradigm that allows the developer to declare a
 program in terms of dependencies, instead of having to manually manage these
-dependencies~\cite{bainomugisha2013survey}. A value that is computed from other values is
+dependencies~\cite{elliott1997fran, cooper2006frtime}. A value that is computed from other values is
 said to be dependent on them. When these values in turn also have other values
 that they depend on, they form a dependency chain. In an imperative language,
 you would have to manually update all these values in the correct order. In RP,
@@ -740,14 +741,14 @@ printf("%d", s); // 20
 In Reactive Programming, it is sufficient to update either \texttt{x} or
 \texttt{y} and the change is propagated throughout the dependency chain. A
 dependency chain can also be seen as a directed acyclic graph (DAG), with input
-variables and output variables, often called \emph{signals}~\cite{surveyRP2024}.
+variables and output variables, often called \emph{signals}~\cite{cooper2006frtime}.
 Converting \cref{lst:manual-recomputation-of-s-a-dependent-on-x} into a DAG
 yields the graph shown in \cref{fig:dag-for-automatic-sum}. In
 \cref{lst:manual-recomputation-of-s-a-dependent-on-x}, the programmer has to
 maintain these dependencies manually; in RP, the language does so automatically.
 In essence, whenever an input signal changes state, the change is propagated
 through the graph and finally updates its output signals. An example in the
-reactive language REScala is shown in
+reactive language REScala~\cite{salvaneschi2014rescala} is shown in
 \cref{lst:automatic-recomputation-of-s-a-dependent-on-x}. The input signals
 \texttt{x} and \texttt{y} are declared using the \texttt{Var} class and the
 dependent signals can be derived with \texttt{Signal \{ \dots \}}, as seen in
@@ -784,8 +785,8 @@ def sum(a: Signal[Int], b: Signal[Int]): Signal[Int] = Signal { a.value + b.valu
 \label{sec:hosted-and-independent-reactive-languages}
 In practice there are two kinds of reactive languages. The first kind are
 \emph{hosted} reactive languages, which are built on top of an existing host
-language. Examples are REScala, built on top of Scala, and Yampa, built on top
-of Haskell. These RP languages inherit the tools of their host language such as
+language. Examples are REScala, built on top of Scala, and
+Yampa~\cite{courtney2003yampa}, built on top of Haskell. These RP languages inherit the tools of their host language such as
 compilers, runtime, and libraries~\cite{surveyRP2024}. These reactive languages
 consist of two parts: a reactive part and a non-reactive part of the code. The
 reactive part is the part that the host language is extended with. The
@@ -820,16 +821,16 @@ computational unit, which is essentially a description of the DAG shown in
 \cref{fig:dag-for-automatic-sum}. Instantiating a reactor is called a
 \emph{deployment}, which supplies the reactor with its concrete input signals,
 called \emph{sources}, and creates its output signals, called
-\emph{sinks}~\cite{oeyen2024reactive}. The benefit of Haai is that everything is
+\emph{sinks}. The benefit of Haai is that everything is
 a reactor; even primitives such as \texttt{+} and \texttt{-} are reactors, and
 not functions. This means that there is no lifting and consequently Haai does
 not suffer from the drawbacks of lifting (thread hijacking and impedance
-mismatch)~\cite{oeyen2024reactive}. An example of a Haai program can be seen in
+mismatch). An example of a Haai program can be seen in
 \cref{lst:reactive-program-in-haai}. \texttt{defr} is used to declare a reactor
 along with its name and its sources \texttt{x} and \texttt{y}. \texttt{def} is
 used to define internal signals and \texttt{out} is used to declare one or
 multiple sinks, though if there is only one sink, ending the reactor with it is
-sufficient instead of using \texttt{out}~\cite{oeyen2024reactive}. In
+sufficient instead of using \texttt{out}. In
 \cref{lst:reactive-program-in-haai} we define \texttt{s} as an internal signal,
 which is the result of the deployment of the \texttt{+} reactor. The signal
 \texttt{time} is a built-in signal that increases its value over time. Should
@@ -1047,7 +1048,7 @@ Haai is a pure RP language in which programs are composed of reactors and
 deployments of reactors. We call Haai \enquote{pure} because everything is
 reactive, even its primitives~\cite{oeyen2024reactive}. Additionally, Haai is an
 independent language, meaning it does not rely on a host language, the way
-REScala that relies on Scala~\cite{surveyRP2024}. Nowadays, Haai comes with a
+REScala that relies on Scala~\cite{salvaneschi2014rescala}. Nowadays, Haai comes with a
 virtual machine (VM) called Remus, which primarily allows Haai to run on the
 bare metal~\cite{rpbaremetal2022,oeyen2024virtual}. Remus was later implemented
 in Rust and with some modifications a prototype was created to run a Haai
@@ -1875,7 +1876,7 @@ programming example the server- and client-side code is written in a single
 source and the communication code is generated by the compiler.
 \par
 Tierless RP exists, for instance in Gavial~\cite{reynders2020gavial},
-ScalaLoci~\cite{weisenburger2018scalaloci} and XFRP~\cite{shibanai2018xfrp}.
+ScalaLoci and XFRP~\cite{shibanai2018xfrp}.
 However, most tierless languages target the traditional client--server
 architecture that dominates the web, where tiers have similar processing
 capabilities~\cite{weisenburger2020survey}. A computer running an OS and an MCU
