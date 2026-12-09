@@ -481,7 +481,7 @@ user to write reactive systems in a declarative way. Traditionally the sum and
 the product of
 two elements would be written as shown in Listing~\ref{lst:imperative-product-sum}.
 \par
-\begin{listing}[htbp]
+\begin{listing}[ht]
 	\begin{lstlisting}[language=C]
 int x = 5;
 int y = 10;
@@ -520,7 +520,7 @@ Haai uses reactors as their
 As a preview, an example of how such a product and sum could be written in Haai is shown
 in Listing~\ref{lst:reactive-product-um}. Haai uses reactors as its native way
 of declaring a reactive program.
-\begin{listing}[htbp]
+\begin{listing}[ht]
 	\begin{lstlisting}[language=haai]
 (defr (product-sum x y)
     (def sum (+ x y))
@@ -1296,7 +1296,7 @@ workarounds~\cite{macenski2022robot}, which could not be reused. To solve these
 issues, ROS was rebuilt from the ground up and thus ROS 2 was
 born~\cite{macenski2022robot}. A summary of the comparison of features between
 the versions can be seen in \cref{tab:ros1_vs_ros2}.
-\begin{table}[htbp]
+\begin{table}[ht]
 	\centering
 	\vspace{0.5em}
 	\begin{tabularx}{\textwidth}{>{\bfseries}p{4.5cm} X X}
@@ -2124,7 +2124,8 @@ One of the goals is to be able to run a reactive program on a microcontroller.
 This has already been accomplished by a Rust port of the Remus VM.
 However, since we want to integrate Haai with the ROS ecosystem, a new C port of the VM has
 to be created, as the microcontroller part of ROS (micro-ROS) only provides a C
-API. First, we need to understand the existing Remus ISA that Haai
+API.
+First, we need to understand the existing Remus ISA that Haai
 compiles to, in order to create the Remus VM in C. Then we need to see how ROS and micro-ROS
 interact with each other. This is important for the cross-tier communication.
 Afterwards, we will present how we map RP to ROS and micro-ROS, followed by the
@@ -2136,7 +2137,7 @@ As we know, Haai compiles to Remus bytecode, giving its portability as it can be
 run on any Remus VM and does not depend on a language. Since we want to port the
 Remus VM to C, understanding the ISA of Remus is necessary. To illustrate the
 bytecode, an example Haai program is introduced in \cref{lst:demo-program}.
-\begin{listing}[htbp]
+\begin{listing}[ht]
     \begin{lstlisting}[language=Haai, morekeywords={deftier}, otherkeywords={\#:in,\#:out}]
 (defr (product-sum x y)
     (def s (+ x y))
@@ -2159,12 +2160,66 @@ This program consists of two tiers: a tier that runs on a microcontroller
 potentiometer as input and a screen split up into two outputs that it writes to.
 The mcu tier reads the potentiometer and publishes it to the pc. The pc computes
 the product and sum of the potentiometer and time and sends it back to the mcu,
-which displays the result on its screen. When \cref{lst:demo-program} is
+which displays the result on its screen.
+\subsection{ISA}
+When \cref{lst:demo-program} is
 compiled into bytecode, the program is split up per tier, \texttt{mcu} as shown
 in \cref{lst:mcu-tier-remus} and \texttt{pc} as shown in
 \cref{lst:pc-tier-remus}.
-\begin{listing}[htbp]
-	\begin{lstlisting}[language=Haai]
+The bytecode is essentially a list of reactor definitions, each with its name,
+the number of sources and sinks, its deployment instructions and its reaction
+instructions (the first and second group between \texttt{\#(} and \texttt{)}, or
+Racket vectors). Important to know is that deployments, or instantiations of
+reactor definitions, have their own memory that
+they read from and write to. This will be expanded on in \cref{sec:mu-remus-a-c-implementation}.
+\par
+The deployment instructions contain \texttt{i-allocmono}, \texttt{i-constant},
+\texttt{i-copy}, \texttt{i-makepoly} and \texttt{i-capture}, and \texttt{i-supply}
+and \texttt{i-sink} for literals. These instructions run once and only during deployment.
+\texttt{i-allocmono} deploys a reactor used by the definition.  \texttt{i-constant} writes a literal value in a memory slot once during
+deployment, which allows a delayed value (\texttt{\^{}}) to have an initial value.
+\texttt{i-copy} does the same, but takes the value from a source instead of
+writing a literal. There is also \texttt{i-makepoly}, which creates a table to
+keep track of which reactors have been deployed dynamically.
+\texttt{i-capture} allows an outer deployment to capture its
+values, allowing its inner deployments to use the values of the outer deployment.
+\par
+The reaction instructions contain the instructions that supply deployments with
+their values, fire off the computation of a deployment and save the results of the
+sinks of the deployment. These instructions are run every time a deployment
+reacts. The reaction instructions consist of \texttt{i-lookup},
+\texttt{i-supply}, \texttt{i-react}, \texttt{i-consume}, \texttt{i-sink},
+\texttt{i-write}, \texttt{i-write-once}, \texttt{i-deploypoly} and \texttt{i-reach}.
+\par
+\texttt{i-lookup} fetches the current value of a global signal. \texttt{i-supply}, as the name
+implies, supplies a value to the input of a deployment. \texttt{i-react} instructs a
+deployment to react to its inputs, essentially triggering the execution of its
+reaction instructions. \texttt{i-consume} reads a value from a sink of a
+deployment after it has reacted to its inputs. Contrary to \texttt{i-consume},
+\texttt{i-sink} writes to a sink. \texttt{i-write} overwrites a stored value on every
+reaction and \texttt{i-write-once} does the same but only for the first time, when delays
+are used. \texttt{i-deploypoly} deploys a reactor that is only known at runtime. \texttt{i-reach} is
+the instruction that allows an inner reactor to read the values of an
+outer reactor after the outer reactor used \texttt{i-capture}.
+\par
+Returning to the compiled mcu program in \cref{lst:mcu-tier-remus}, it looks up the value of
+\texttt{potentiometer} and the latest values of \texttt{sum} and \texttt{prod}. It writes the value of the potentiometer to a sink,
+sending it to the pc tier, and writes the sum and prod to the screen. The pc tier
+in \cref{lst:pc-tier-remus} in turn reads the latest value of \texttt{pot} supplied by the mcu and the signal \texttt{time},
+and supplies both as sources to the deployment of \texttt{product-sum} and invokes the reaction.
+Afterwards the sinks of \texttt{product-sum} are read and sent back to the mcu by the
+\texttt{i-sink} instruction.
+\par
+Noticeably, the mcu reads \texttt{prod} and \texttt{sum} before they are
+computed by the pc. It does so because within the dependency graph of the mcu,
+it does not depend on the result of \texttt{product-sum} and the dependency only
+exists across the tiers. Consequently, the results of \texttt{product-sum} reach the mcu
+with a delay of at least one turn. This is deliberate, as in distributed systems,
+communication is often kept asynchronous for performance and
+decoupling~\cite{weisenburger2018scalaloci}, and non-blocking so a program can keep running despite another component
+failing~\cite{weisenburger2020survey}.
+\begin{listing}[ht]
+    \begin{lstlisting}[language=Haai]
 ((main@0-3 0 3
    #()
    #((i-lookup potentiometer)
@@ -2173,12 +2228,11 @@ in \cref{lst:mcu-tier-remus} and \texttt{pc} as shown in
      (i-sink (rref 1) 1)
      (i-sink (rref 2) 2)
      (i-sink (rref 3) 3))))\end{lstlisting}
-	\caption{Remus bytecode of the mcu tier of the demo program}
-	\label{lst:mcu-tier-remus}
+    \caption{Remus bytecode of the mcu tier of the demo program}
+    \label{lst:mcu-tier-remus}
 \end{listing}
-\par
-\begin{listing}[htbp]
-	\begin{lstlisting}[language=Haai]
+\begin{listing}[ht]
+    \begin{lstlisting}[language=Haai]
 ((product-sum@2-2 2 2
    #((i-allocmono +@2-1)
      (i-allocmono *@2-1))
@@ -2203,41 +2257,43 @@ in \cref{lst:mcu-tier-remus} and \texttt{pc} as shown in
      (i-consume (dref 1) 2)
      (i-sink (rref 6) 1)
      (i-sink (rref 7) 2))))\end{lstlisting}
-	\caption{Remus bytecode of the pc tier of the demo program}
-	\label{lst:pc-tier-remus}
+    \caption{Remus bytecode of the pc tier of the demo program}
+    \label{lst:pc-tier-remus}
 \end{listing}
-The bytecode is essentially a list of reactor definitions, each with its name,
-the number of sources and sinks, its deployment instructions and its reaction
-instructions (the first and second group between \texttt{\#(} and \texttt{)}, or
-Racket vectors). Important to know is that deployments, or instantiations of
-reactor definitions, have their own memory that
-they read from and write to. This will be expanded on in \cref{sec:mu-remus-a-c-implementation}.
-\par
-The deployment instructions contain, for example, \texttt{i-allocmono}, \texttt{i-constant}
-and \texttt{i-copy}. These instructions run once and only during deployment.
-\texttt{i-allocmono} deploys a reactor used by the definition.  \texttt{i-constant} writes a literal value in a memory slot once during
-deployment, which allows a delayed value (\texttt{\^{}}) to have an initial value.
-\texttt{i-copy} does the same, but takes the value from a source instead of writing a literal.
-\par
-The reaction instructions contain the instructions that supply deployments with
-their values, fire off the computation of a deployment and save the results of the
-sinks of the deployment. These instructions are run every time a deployment
-reacts. The reaction instructions consist of, for example, \texttt{i-lookup},
-\texttt{i-supply}, \texttt{i-react}, \texttt{i-consume}, \texttt{i-sink},
-\texttt{i-write} and \texttt{i-write-once}.
-
 \section{ROS \& micro-ROS}
 \label{sec:ros-and-micro-ros}
 \section{Mapping RP to ROS \& micro-ROS}
 \label{sec:mapping-rp-to-ros-and-micro-ros}
 \section{$\mu$-Remus: A C implementation}
 \label{sec:mu-remus-a-c-implementation}
-Before starting the implementation of $\mu$-Remus, some considerations have to be
-made. Since the port is being built to support microcontrollers, we want to avoid
-dynamic memory allocations during runtime, as this can cause the program to
-crash if the microcontroller runs out of memory. This means that all the
+Before starting the implementation of $\mu$-Remus, some considerations have to
+be made. Since the port is being built to support microcontrollers, we want to
+avoid dynamic memory allocations during runtime, as this can cause the program
+to crash if the microcontroller runs out of memory. This means that all the
 necessary memory has to be allocated during initialization and the required
 memory should be known ahead of time.
+\par
+Additionally, the Rust implementation receives the Remus bytecode as text and
+parses it on the fly. Achieving this is complicated in micro-ROS. First, the
+transport buffer needs to fit the length of the text of the
+bytecode~\cite{microros_middleware_config}. Tests using the default
+configuration (buffers of $\approx$\,2\,KB) have shown that a message exceeding
+the limit is dropped and subsequent messages no longer arrive at all. Second,
+the memory for the received text has to be allocated
+beforehand~\cite{microros_type_memory}, meaning that the maximum length is fixed
+before the text is sent. This is not a problem if the program length does not
+exceed the maximum length. Exceeding the limit causes the text to be dropped
+with an error or the text to be empty without an error.
+\par
+The program could be split up to fit the size of the buffers and later combined,
+but this reintroduces the problem of memory allocation during runtime.
+Consequently, for this prototype, the decision was made to include the Remus
+program with the VM during the flashing of the microcontroller, rather than
+parsing it on the fly like the Rust implementation. This adds another
+requirement when translating Remus bytecode and metadata to C: besides
+generating IO skeleton code and the ROS communication layer, we also have to
+compile the bytecode into C structs that the VM can interpret and use. This will
+be discussed in \cref{sec:haai-to-chaai}.
 \section{Haai to CHaai}
 \label{sec:haai-to-chaai}
 % TODO: decide on the name: CHaai or micro-remusc (replaces CHaai/src/chaai.rkt). Also affects the section titles in Evaluation.
