@@ -2204,15 +2204,21 @@ outer reactor after the outer reactor used \texttt{i-capture}.
 \par
 Returning to the compiled mcu program in \cref{lst:mcu-tier-remus}, it looks up the value of
 \texttt{potentiometer} and the latest values of \texttt{sum} and \texttt{prod}. It writes the value of the potentiometer to a sink,
-sending it to the pc tier, and writes the sum and prod to the screen. The pc tier
+sending it to the pc tier, and writes the sum and prod to the screen. Do note
+that the ISA cannot differentiate between an actual sink and a cross-tier
+communication \enquote{sink}; the same goes for local signals and cross-tier
+signals. This is what the metadata from
+\cref{sec:extending-the-compiler} is for. The pc tier
 in \cref{lst:pc-tier-remus} in turn reads the latest value of \texttt{pot} supplied by the mcu and the signal \texttt{time},
 and supplies both as sources to the deployment of \texttt{product-sum} and invokes the reaction.
-Afterwards the sinks of \texttt{product-sum} are read and sent back to the mcu by the
+Afterwards, the sinks of \texttt{product-sum} are read and sent back to the mcu by the
 \texttt{i-sink} instruction.
 \par
-Noticeably, the mcu reads \texttt{prod} and \texttt{sum} before they are
-computed by the pc. It does so because within the dependency graph of the mcu,
-it does not depend on the result of \texttt{product-sum} and the dependency only
+Notably, the mcu reads \texttt{prod} and \texttt{sum} before they are
+computed by the pc. It does so because, within the dependency graph of the mcu,
+\texttt{prod} and \texttt{sum} do not depend on its own signals, which is why they can come first in a
+topological order. The dependency between \texttt{prod}, \texttt{sum} and the result of the
+reaction of \texttt{product-sum} on the pc only
 exists across the tiers. Consequently, the results of \texttt{product-sum} reach the mcu
 with a delay of at least one turn. This is deliberate, as in distributed systems,
 communication is often kept asynchronous for performance and
