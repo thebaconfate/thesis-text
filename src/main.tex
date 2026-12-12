@@ -1882,7 +1882,6 @@ architecture that dominates the web, where tiers have similar processing
 capabilities~\cite{weisenburger2020survey}. A computer running an OS and an MCU
 do not have the same capabilities, as an MCU is often constrained in its
 resources. Bridging this gap is the subject of the following chapters.
-% NOTE: Continue here
 \chapter{Tierless Haai}
 \label{ch:tierless-haai}
 For Haai to support tierless programming, a few things need to be implemented.
@@ -2266,6 +2265,14 @@ failing~\cite{weisenburger2020survey}.
     \caption{Remus bytecode of the pc tier of the demo program}
     \label{lst:pc-tier-remus}
 \end{listing}
+\par
+How each tier behaves according to its ISA is now known; however, cross-tier
+communication is still opaque as the ISA treats cross-tier communication as
+traditional sinks and global signals, which they are not. Using the metadata generated
+from compiling a tiered Haai program, as shown in
+\cref{sec:extending-the-compiler}, we need to generate (micro-)ROS
+code that allows communication between ROS nodes through topics. However to know
+what to generate we first need to know how ROS and micro-ROS work with each other.
 \section{ROS \& micro-ROS}
 \label{sec:ros-and-micro-ros}
 \section{Mapping RP to ROS \& micro-ROS}
@@ -2300,6 +2307,7 @@ requirement when translating Remus bytecode and metadata to C: besides
 generating IO skeleton code and the ROS communication layer, we also have to
 compile the bytecode into C structs that the VM can interpret and use. This will
 be discussed in \cref{sec:haai-to-chaai}.
+
 \section{Haai to CHaai}
 \label{sec:haai-to-chaai}
 % TODO: decide on the name: CHaai or micro-remusc (replaces CHaai/src/chaai.rkt). Also affects the section titles in Evaluation.
