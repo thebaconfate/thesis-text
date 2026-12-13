@@ -2060,37 +2060,38 @@ prefixing would make cross-tier communication explicit. Besides extending the
 language, the compiler must also be extended to support tierless programming.
 \section{Extending the compiler}
 \label{sec:extending-the-compiler}
-Previously, the Remus compiler read the Haai file, hoisted all the top-level signals and
-reactor definitions, and then constructed a dependency graph for each reactor and
-signal. The graphs constructed from the top-level signals were then collapsed
-into a main reactor that deploys other reactors. Finally, the program was compiled
-into a single Remus bytecode file.
+Previously, the Remus compiler read the Haai file, hoisted all the top-level
+signals and reactor definitions, and then constructed a dependency graph for
+each reactor and signal. The graphs constructed from the top-level signals were
+then collapsed into a main reactor that deploys other reactors. Finally, the
+program was compiled into a single Remus bytecode file.
 \par
 Since the introduction of tierless programming, the program no longer runs on a
 single device but on multiple. Each tier is deployed on its own device or node.
 The compiler therefore has to split the program. However, when the program is
-split up, it loses references as signals that are defined on a different
-tier are no longer visible. As before, the compiler still hoists all the
-signal definitions within tiers as well as reactor definitions to construct their
-respective dependency graphs. Afterwards, the compiler performs an
-analysis of the references used within each tier and detects where they come
-from. It splits the references into the following categories:
+split up, it loses references as signals that are defined on a different tier
+are no longer visible. As before, the compiler still hoists all the signal
+definitions within tiers as well as reactor definitions to construct their
+respective dependency graphs. Afterwards, the compiler performs an analysis of
+the references used within each tier and detects where they come from. It splits
+the references into the following categories:
 \begin{itemize}
     \item Kernel signals. Kernel signals are expected to be provided by the
         platform's runtime. For example, Haai's kernel declares the
         \texttt{time} signal, which implies that the runtime, regardless of the
         implementation, has to provide the signal.
     \item Local signals. Local signals follow from the traditional signal
-        definition. These may depend on other local signals, on a
-        hardware signal, on kernel signals or on a signal defined on a different tier. Local
-        signals can be exported and in turn imported by a different tier. Note
-        that hardware output signals are also categorized as local signals as
-        they are defined by exactly one \texttt{def} in the tier.
+        definition. These may depend on other local signals, on a hardware
+        signal, on kernel signals or on a signal defined on a different tier.
+        Local signals can be exported and in turn imported by a different tier.
+        Note that hardware output signals are also categorized as local signals
+        as they are defined by exactly one \texttt{def} in the tier.
     \item Hardware input signals. These are declared with the \texttt{\#:in}
-        keyword in a tier. Hardware input signals are bound to the hardware of the
-        tier and hence cannot be referenced by other tiers besides the one that
-        defines them. To use these signals, the tier must declare a local
-        signal dependent on the hardware signal, as the local signals can be exported.
+        keyword in a tier. Hardware input signals are bound to the hardware of
+        the tier and hence cannot be referenced by other tiers besides the one
+        that defines them. To use these signals, the tier must declare a local
+        signal dependent on the hardware signal, as the local signals can be
+        exported.
     \item Remote signals. These signals come from a different tier. This implies
         that the tier must import this signal and the respective remote tier has
         to export that signal.
@@ -2100,15 +2101,16 @@ categories, depending on the tier that references it. For instance, take
 \texttt{pot1} and \texttt{pot2} from \cref{fig:tierless-split-graph}: they are
 local signals to the MCU tier; however, they are remote signals to the PC tier.
 \par
-Prior to the introduction of tierless programming in Haai, the Remus compiler checked the program for cycles using topological
-sorting, which would fail if a cycle was present. With the
-introduction of tierless programming in Haai, the program is split up per tier
-and each tier loses references to remote signals, which could lead to undetected
-cycles. With these classifications, we can detect remote
-signals and join the dependency graphs of each tier together at their appropriate
-cross-tier signals, creating a larger combined dependency graph as shown in
-\cref{fig:tierless-split-graph}. Running the topological sorting algorithm on
-this larger graph allows us to see cycles again and reject programs that have them.
+Prior to the introduction of tierless programming in Haai, the Remus compiler
+checked the program for cycles using topological sorting, which would fail if a
+cycle was present. With the introduction of tierless programming in Haai, the
+program is split up per tier and each tier loses references to remote signals,
+which could lead to undetected cycles. With these classifications, we can detect
+remote signals and join the dependency graphs of each tier together at their
+appropriate cross-tier signals, creating a larger combined dependency graph as
+shown in \cref{fig:tierless-split-graph}. Running the topological sorting
+algorithm on this larger graph allows us to see cycles again and reject programs
+that have them.
 \begin{figure}[ht]
     \centering
     \includegraphics[width=0.7\textwidth]{./images/tierless-split-graph.drawio.pdf}
@@ -2118,10 +2120,10 @@ this larger graph allows us to see cycles again and reject programs that have th
 \end{figure}
 \par
 After the reference classification, each tier is compiled separately into
-bytecode and written to its own file. Additionally, a metadata
-file is created with the classification of the references of all the different
-tiers, as this will be used later to generate the hardware IO skeleton code, just like
-EmFRP generates IO skeleton code. The metadata will also be used to generate
+bytecode and written to its own file. Additionally, a metadata file is created
+with the classification of the references of all the different tiers, as this
+will be used later to generate the hardware IO skeleton code, just like EmFRP
+generates IO skeleton code. The metadata will also be used to generate
 interfaces for the ROS communication, as will be shown in
 \cref{sec:haai-to-chaai}.
 \par
@@ -2141,16 +2143,15 @@ implementation of Remus is presented: $\mu$-Remus.
 \chapter{$\mu$-Remus}
 \label{ch:mu-remus}
 One of the goals is to be able to run a reactive program on a microcontroller.
-This has already been accomplished by a Rust port of the Remus VM.
-However, since we want to integrate Haai with the ROS ecosystem, a new C port of the VM has
-to be created, as the microcontroller part of ROS (micro-ROS) only provides a C
-API.
-First, we need to understand the existing Remus ISA that Haai
-compiles to, in order to create the Remus VM in C. Then we need to see how ROS and micro-ROS
-interact with each other. This is important for the cross-tier communication.
-Afterwards, we will present how we map RP to ROS and micro-ROS, followed by the
-design and implementation of $\mu$-Remus and how the Remus bytecode gets
-compiled into a $\mu$-Remus-compatible program.
+This has already been accomplished by a Rust port of the Remus VM. However,
+since we want to integrate Haai with the ROS ecosystem, a new C port of the VM
+has to be created, as the microcontroller part of ROS (micro-ROS) only provides
+a C API. First, we need to understand the existing Remus ISA that Haai compiles
+to, in order to create the Remus VM in C. Then we need to see how ROS and
+micro-ROS interact with each other. This is important for the cross-tier
+communication. Afterwards, we will present how we map RP to ROS and micro-ROS,
+followed by the design and implementation of $\mu$-Remus and how the Remus
+bytecode gets compiled into a $\mu$-Remus-compatible program.
 \section{Haai \& Remus}
 \label{sec:haai-and-remus}
 As we know, Haai compiles to Remus bytecode, giving its portability as it can be
@@ -2182,56 +2183,59 @@ The mcu tier reads the potentiometer and publishes it to the pc. The pc computes
 the product and sum of the potentiometer and time and sends it back to the mcu,
 which displays the result on its screen.
 \subsection{ISA}
-When \cref{lst:demo-program} is
-compiled into bytecode, the program is split up per tier, \texttt{mcu} as shown
-in \cref{lst:mcu-tier-remus} and \texttt{pc} as shown in
-\cref{lst:pc-tier-remus}.
-The bytecode is essentially a list of reactor definitions, each with its name,
-the number of sources and sinks, its deployment instructions and its reaction
-instructions (the first and second group between \texttt{\#(} and \texttt{)}, or
-Racket vectors). Important to know is that deployments, or instantiations of
-reactor definitions, have their own memory that
-they read from and write to. This will be expanded on in \cref{sec:mu-remus-a-c-implementation}.
+When \cref{lst:demo-program} is compiled into bytecode, the program is split up
+per tier, \texttt{mcu} as shown in \cref{lst:mcu-tier-remus} and \texttt{pc} as
+shown in \cref{lst:pc-tier-remus}. The bytecode is essentially a list of reactor
+definitions, each with its name, the number of sources and sinks, its deployment
+instructions and its reaction instructions (the first and second group between
+\texttt{\#(} and \texttt{)}, or Racket vectors). Important to know is that
+deployments, or instantiations of reactor definitions, have their own memory
+that they read from and write to. This will be expanded on in
+\cref{sec:mu-remus-a-c-implementation}.
 \par
 The deployment instructions contain \texttt{i-allocmono}, \texttt{i-constant},
-\texttt{i-copy}, \texttt{i-makepoly} and \texttt{i-capture}, and \texttt{i-supply}
-and \texttt{i-sink} for literals. These instructions run once and only during deployment.
-\texttt{i-allocmono} deploys a reactor used by the definition.  \texttt{i-constant} writes a literal value in a memory slot once during
-deployment, which allows a delayed value (\texttt{\^{}}) to have an initial value.
-\texttt{i-copy} does the same, but takes the value from a source instead of
-writing a literal. There is also \texttt{i-makepoly}, which creates a table to
-keep track of which reactors have been deployed dynamically.
-\texttt{i-capture} allows an outer deployment to capture its
-values, allowing its inner deployments to use the values of the outer deployment.
+\texttt{i-copy}, \texttt{i-makepoly} and \texttt{i-capture}, and
+\texttt{i-supply} and \texttt{i-sink} for literals. These instructions run once
+and only during deployment. \texttt{i-allocmono} deploys a reactor used by the
+definition.  \texttt{i-constant} writes a literal value in a memory slot once
+during deployment, which allows a delayed value (\texttt{\^{}}) to have an
+initial value. \texttt{i-copy} does the same, but takes the value from a source
+instead of writing a literal. There is also \texttt{i-makepoly}, which creates a
+table to keep track of which reactors have been deployed dynamically.
+\texttt{i-capture} allows an outer deployment to capture its values, allowing
+its inner deployments to use the values of the outer deployment.
 \par
 The reaction instructions contain the instructions that supply deployments with
-their values, fire off the computation of a deployment and save the results of the
-sinks of the deployment. These instructions are run every time a deployment
+their values, fire off the computation of a deployment and save the results of
+the sinks of the deployment. These instructions are run every time a deployment
 reacts. The reaction instructions consist of \texttt{i-lookup},
 \texttt{i-supply}, \texttt{i-react}, \texttt{i-consume}, \texttt{i-sink},
-\texttt{i-write}, \texttt{i-write-once}, \texttt{i-deploypoly} and \texttt{i-reach}.
+\texttt{i-write}, \texttt{i-write-once}, \texttt{i-deploypoly} and
+\texttt{i-reach}.
 \par
-\texttt{i-lookup} fetches the current value of a global signal. \texttt{i-supply}, as the name
-implies, supplies a value to the input of a deployment. \texttt{i-react} instructs a
-deployment to react to its inputs, essentially triggering the execution of its
-reaction instructions. \texttt{i-consume} reads a value from a sink of a
-deployment after it has reacted to its inputs. Contrary to \texttt{i-consume},
-\texttt{i-sink} writes to a sink. \texttt{i-write} overwrites a stored value on every
-reaction and \texttt{i-write-once} does the same but only for the first time, when delays
-are used. \texttt{i-deploypoly} deploys a reactor that is only known at runtime. \texttt{i-reach} is
-the instruction that allows an inner reactor to read the values of an
-outer reactor after the outer reactor used \texttt{i-capture}.
+\texttt{i-lookup} fetches the current value of a global signal.
+\texttt{i-supply}, as the name implies, supplies a value to the input of a
+deployment. \texttt{i-react} instructs a deployment to react to its inputs,
+essentially triggering the execution of its reaction instructions.
+\texttt{i-consume} reads a value from a sink of a deployment after it has
+reacted to its inputs. Contrary to \texttt{i-consume}, \texttt{i-sink} writes to
+a sink. \texttt{i-write} overwrites a stored value on every reaction and
+\texttt{i-write-once} does the same but only for the first time, when delays are
+used. \texttt{i-deploypoly} deploys a reactor that is only known at runtime.
+\texttt{i-reach} is the instruction that allows an inner reactor to read the
+values of an outer reactor after the outer reactor used \texttt{i-capture}.
 \par
-Returning to the compiled mcu program in \cref{lst:mcu-tier-remus}, it looks up the value of
-\texttt{potentiometer} and the latest values of \texttt{sum} and \texttt{prod}. It writes the value of the potentiometer to a sink,
-sending it to the pc tier, and writes the sum and prod to the screen. Do note
-that the ISA cannot differentiate between an actual sink and a cross-tier
-communication \enquote{sink}; the same goes for local signals and cross-tier
-signals. This is what the metadata from
-\cref{sec:extending-the-compiler} is for. The pc tier
-in \cref{lst:pc-tier-remus} in turn reads the latest value of \texttt{pot} supplied by the mcu and the signal \texttt{time},
-and supplies both as sources to the deployment of \texttt{product-sum} and invokes the reaction.
-Afterwards, the sinks of \texttt{product-sum} are read and sent back to the mcu by the
+Returning to the compiled mcu program in \cref{lst:mcu-tier-remus}, it looks up
+the value of \texttt{potentiometer} and the latest values of \texttt{sum} and
+\texttt{prod}. It writes the value of the potentiometer to a sink, sending it to
+the pc tier, and writes the sum and prod to the screen. Do note that the ISA
+cannot differentiate between an actual sink and a cross-tier communication
+\enquote{sink}; the same goes for local signals and cross-tier signals. This is
+what the metadata from \cref{sec:extending-the-compiler} is for. The pc tier in
+\cref{lst:pc-tier-remus} in turn reads the latest value of \texttt{pot} supplied
+by the mcu and the signal \texttt{time}, and supplies both as sources to the
+deployment of \texttt{product-sum} and invokes the reaction. Afterwards, the
+sinks of \texttt{product-sum} are read and sent back to the mcu by the
 \texttt{i-sink} instruction.
 \begin{listing}[ht]
     \begin{lstlisting}[style=haaistyle]
@@ -2276,82 +2280,101 @@ Afterwards, the sinks of \texttt{product-sum} are read and sent back to the mcu 
     \label{lst:pc-tier-remus}
 \end{listing}
 \par
-Notably, the mcu reads \texttt{prod} and \texttt{sum} before they are
-computed by the pc. It does so because, within the dependency graph of the mcu,
-\texttt{prod} and \texttt{sum} do not depend on its own signals, which is why they can come first in a
-topological order. The dependency between \texttt{prod}, \texttt{sum} and the result of the
-reaction of \texttt{product-sum} on the pc only
-exists across the tiers. Consequently, the results of \texttt{product-sum} reach the mcu
-with a delay of at least one turn. This is deliberate, as in distributed systems,
-communication is often kept asynchronous for performance and
-decoupling~\cite{weisenburger2018scalaloci}, and non-blocking so a program can keep running despite another component
+Notably, the mcu reads \texttt{prod} and \texttt{sum} before they are computed
+by the pc. It does so because, within the dependency graph of the mcu,
+\texttt{prod} and \texttt{sum} do not depend on its own signals, which is why
+they can come first in a topological order. The dependency between
+\texttt{prod}, \texttt{sum} and the result of the reaction of
+\texttt{product-sum} on the pc only exists across the tiers. Consequently, the
+results of \texttt{product-sum} reach the mcu with a delay of at least one turn.
+This is deliberate, as in distributed systems, communication is often kept
+asynchronous for performance and decoupling~\cite{weisenburger2018scalaloci},
+and non-blocking so a program can keep running despite another component
 failing~\cite{weisenburger2020survey}.
 \par
 How each tier behaves according to its ISA is now known; however, cross-tier
 communication is still opaque as the ISA treats cross-tier communication as
-traditional sinks and global signals, which they are not. Using the metadata generated
-from compiling a tiered Haai program, as shown in
-\cref{sec:extending-the-compiler}, we need to generate (micro-)ROS
-code that allows communication between ROS nodes through topics. However, to know
-what to generate, we first need to know how ROS and micro-ROS work with each other.
+traditional sinks and global signals, which they are not. Using the metadata
+generated from compiling a tiered Haai program, as shown in
+\cref{sec:extending-the-compiler}, we need to generate (micro-)ROS code that
+allows communication between ROS nodes through topics. However, to know what to
+generate, we first need to know how ROS and micro-ROS work with each other.
 \FloatBarrier
 \section{ROS \& micro-ROS}
 \label{sec:ros-and-micro-ros}
-As mentioned in \cref{sec:ros}, a ROS 2 program consists of nodes. These nodes can
-communicate through different abstractions. Underneath these abstractions, ROS 2
-uses the Data Distribution Service (DDS) to communicate, which allows for
-peer-to-peer discovery~\cite{macenski2022robot}. However, micro-ROS nodes do not benefit from
-the peer-to-peer discovery as they have to use a resource-constrained
-version of DDS (DDS-XRCE)~\cite{omg2020ddsxrce} that only allows micro-ROS nodes to communicate with a
-bridge called the micro-ROS agent. This agent, which runs on a computer with an
-operating system, allows micro-ROS nodes to communicate with each other and with
-ROS 2 nodes~\cite{belsare2023microros}.
+As mentioned in \cref{sec:ros}, a ROS 2 program consists of nodes. These nodes
+can communicate through different abstractions. Underneath these abstractions,
+ROS 2 uses the Data Distribution Service (DDS) to communicate, which allows for
+peer-to-peer discovery~\cite{macenski2022robot}. However, micro-ROS nodes do not
+benefit from the peer-to-peer discovery as they have to use a
+resource-constrained version of DDS (DDS-XRCE)~\cite{omg2020ddsxrce} that only
+allows micro-ROS nodes to communicate with a bridge called the micro-ROS agent.
+This agent, which runs on a computer with an operating system, allows micro-ROS
+nodes to communicate with each other and with ROS 2
+nodes~\cite{belsare2023microros}.
 \par
-Since micro-ROS nodes need the agent, a microcontroller running micro-ROS
-always needs a computer with an OS alongside it. This means that the
-architecture is at the very minimum split up into two parts. One part uses one of the
-ROS 2 client libraries in C, C++ or Python, DDS, its adapter, a micro-ROS
-agent, and runs an OS on a computer. The other part uses the micro-ROS client
-library in C, and Micro XRCE-DDS, eProsima's implementation of
-DDS-XRCE~\cite{belsare2023microros}, with its adapter to communicate with the agent,
-and runs on an RTOS or supported bare metal on a microcontroller as shown in
+Since micro-ROS nodes need the agent, a microcontroller running micro-ROS always
+needs a computer with an OS alongside it. This means that the architecture is at
+the very minimum split up into two parts. One part uses one of the ROS 2 client
+libraries in C, C++ or Python, DDS, its adapter, a micro-ROS agent, and runs an
+OS on a computer. The other part uses the micro-ROS client library in C, and
+Micro XRCE-DDS, eProsima's implementation of
+DDS-XRCE~\cite{belsare2023microros}, with its adapter to communicate with the
+agent, and runs on an RTOS or supported bare metal on a microcontroller as shown
+in
 \cref{fig:micro-ros-architecture}.
 \begin{figure}[ht]
     \centering
     \includegraphics[width=0.8\textwidth]{./images/micro-ros-architecture.drawio.pdf}
-    \caption{Architecture of micro-ROS and ROS 2}
+    \caption{Architecture of micro-ROS and ROS 2, adapted
+    from~\cite{belsare2023microros}}
     \label{fig:micro-ros-architecture}
 \end{figure}
 \par
 Like most programs, ROS 2 and micro-ROS nodes have to be initialized. However,
-there are configurations that have to be shared between both: for instance, the transport and its settings between the
-agent and the micro-ROS node. Consider the following setup programs shown in
-\cref{lst:micro-ros-node} and \cref{lst:ros2-node}. \Cref{lst:micro-ros-node} sets up an example micro-ROS program over serial communication.
-Since micro-ROS does not know what the transport layer is, the developer is responsible for telling it how to send and receive
-bytes through \texttt{rmw\_uros\_set\_custom\_transport}. The developer has to tell micro-ROS
-whether to frame its messages, which is required when using a continuous stream
-of bytes (e.g., serial). Since serial communication over USB is used in this example, the
-messages have to be framed (the first argument). The second argument passes
-optional settings such as the agent's address when using UDP, or which UART to
-use when a board has several. Serial over USB requires neither, so it is left as
-\texttt{NULL}. The remaining arguments are the functions that open and close the
-transport and read from and write to it.
+there are configurations that have to be shared between both: for instance, the
+transport and its settings between the agent and the micro-ROS node. Consider
+the following setup programs shown in \cref{lst:micro-ros-node} and
+\cref{lst:ros2-node}. \Cref{lst:micro-ros-node} sets up an example micro-ROS
+program over serial communication. Since micro-ROS does not know what the
+transport layer is, the developer is responsible for telling it how to send and
+receive bytes through \texttt{rmw\_uros\_set\_custom\_transport}. The developer
+has to tell micro-ROS whether to frame its messages, which is required when
+using a continuous stream of bytes (e.g., serial). Since serial communication
+over USB is used in this example, the messages have to be framed (the first
+argument). The second argument passes optional settings such as the agent's
+address when using UDP, or which UART to use when a board has several. Serial
+over USB requires neither, so it is left as \texttt{NULL}. The remaining
+arguments are the functions that open and close the transport and read from and
+write to it.
 \par
 Next, the program checks whether it can reach the micro-ROS agent with
-\texttt{rmw\_uros\_ping\_agent}. It makes at most 120 attempts to ping the agent,
-each attempt waiting up to 1000\,ms for a response. Should the attempts all
-fail, the program is exited, as the rest of the setup requires a successful link
-with the agent. After confirming the agent is available, the setup creates the
-allocator, support, the node itself and the executor. Note that this is the only
-place that the ROS layer allocates memory. The allocator is a wrapper
-that tells rcl how to allocate memory. In this case we use the default one,
-which wraps \texttt{free}, \texttt{malloc}, \texttt{calloc} and
-\texttt{realloc}. Next up, support is initialized, it holds the context (The
-current ROS session ), the allocator previously initialized and a clock. During
-this step the connection with the agent is initialized. Using support a named
-node is created that is discoverable within a ROS 2 graph. Publishers and
-subscribers are created on a node, which will be used alongside topics.
-
+\texttt{rmw\_uros\_ping\_agent}. It makes at most 120 attempts to ping the
+agent, each attempt waiting up to 1000\,ms for a response. Should the attempts
+all fail, the program is exited, as the rest of the setup requires a successful
+link with the agent.
+\par
+After confirming the agent is available, the setup creates the allocator,
+support, the node itself and the executor. Note that it is only during the setup
+that the ROS layer allocates memory for the ROS infrastructure (nodes,
+publishers, subscriptions, support structure, etc\dots). The allocator is a
+wrapper that tells rcl how to allocate memory. In this case we use the default
+one, which wraps \texttt{free}, \texttt{malloc}, \texttt{calloc} and
+\texttt{realloc}. Next up, the support structure is initialized. It holds the
+context (the current ROS session), the allocator previously initialized and a
+clock. During this step, the connection between micro-ROS and the agent is
+initialized. Using the support structure, a named node is created that is
+discoverable within a ROS 2 graph, in this case the \texttt{mcu} node.
+Publishers and subscriptions are created on a node: each publisher publishes to
+a topic and each subscription receives from a topic. The executor is initialized
+by allocating memory for a fixed number of handles~\cite{belsare2023microros}.
+Each handle is essentially a callback for when a message is received, in this
+case through a subscription. Should more handles be registered than allocated
+memory, then the program would fail. The handles are executed when
+\texttt{rclc\_executor\_spin\_some} is called and the subscription related to
+the handle has new data. \texttt{rclc\_executor\_spin\_some} is called in the
+loop of the program along with the $\mu$-Remus VM interactions, which will be
+discussed in \cref{sec:mu-remus-a-c-implementation}.
 \begin{listing}[ht]
     \begin{lstlisting}[style=cstyle]
 rmw_uros_set_custom_transport(true, NULL, serial_open, serial_close,
@@ -2366,16 +2389,30 @@ rcl_node_t node;
 rclc_node_init_default(&node, "mcu", "", &support);
 rclc_executor_t executor;
 rclc_executor_init(&executor, &support.context, n_handles, &allocator);
+
 /* publishers, subscriptions and their callbacks */
 
 while (true) {
   rclc_executor_spin_some(&executor, 0);
-  /* Run the mcu tier one turn*/
+  /* run the mcu tier one turn */
   sleep_ms(period);
 }\end{lstlisting}
     \caption{Setting up a micro-ROS node in C (generated parts omitted)}
     \label{lst:micro-ros-node}
 \end{listing}
+\par
+The pc tier of \cref{lst:ros2-node} uses a similar setup, but does not need to
+ping or connect to the micro-ROS agent. Instead, the micro-ROS agent is started
+separately through the ROS 2 command line, as shown in
+\cref{lst:micro-ros-agent}. The command does expect arguments to know through
+what transport the communication is established. These have to match the
+transport settings of \cref{lst:micro-ros-node}, in this case USB serial.
+\par
+Now that the required setup code to initialize the ROS layer has been shown, we
+also need to map the reactive program to ROS and micro-ROS, as this will require
+initialization of the publishers, subscriptions and their callbacks. In \cref{lst:micro-ros-node} and
+\cref{lst:ros2-node}, this is the part marked by the comment
+\texttt{/* publishers, subscriptions and their callbacks */}.
 \begin{listing}[ht]
     \begin{lstlisting}[style=cstyle]
 rcl_allocator_t allocator = rcl_get_default_allocator();
@@ -2385,6 +2422,7 @@ rcl_node_t node;
 rclc_node_init_default(&node, "pc", "", &support);
 rclc_executor_t executor;
 rclc_executor_init(&executor, &support.context, n_handles, &allocator);
+
 /* publishers, subscriptions and their callbacks */
 
 while (true) {
@@ -2395,8 +2433,17 @@ while (true) {
     \caption{Setting up a ROS 2 node in C with rclc (generated parts omitted)}
     \label{lst:ros2-node}
 \end{listing}
+\begin{listing}[ht]
+    \begin{lstlisting}[language=bash]
+ros2 run micro_ros_agent micro_ros_agent serial --dev /dev/ttyACM0\end{lstlisting}
+    \caption{Starting the micro-ROS agent on the computer for a microcontroller on a serial port}
+    \label{lst:micro-ros-agent}
+\end{listing}
 \FloatBarrier
 \section{Mapping RP to ROS \& micro-ROS}
+As shown in
+\cref{fig:haai-product-sum-to-ros}, we can
+create a ROS graph with topics from a dependency graph of a Haai program.
 \label{sec:mapping-rp-to-ros-and-micro-ros}
 \section{$\mu$-Remus: A C implementation}
 \label{sec:mu-remus-a-c-implementation}
