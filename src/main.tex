@@ -2334,7 +2334,20 @@ of bytes (e.g., serial). Since serial communication over USB is used in this exa
 messages have to be framed (the first argument). The second argument passes
 optional settings such as the agent's address when using UDP, or which UART to
 use when a board has several. Serial over USB requires neither, so it is left as
-\texttt{NULL}. The remaining arguments are the functions that open and close the transport and read from and write to it.
+\texttt{NULL}. The remaining arguments are the functions that open and close the
+transport and read from and write to it.
+\par
+Next, the program checks whether it can reach the micro-ROS agent with
+\texttt{rmw\_uros\_ping\_agent}. It makes at most 120 attempts to ping the agent,
+each attempt waiting up to 1000\,ms for a response. Should the attempts all
+fail, the program is exited, as the rest of the setup requires a successful link
+with the agent. After confirming the agent is available, the setup creates the
+allocator, support, the node itself and the executor. Note that this is the only
+place that the ROS layer allocates memory. The allocator is a wrapper
+that tells rcl how to allocate memory. In this case we use the default one,
+which wraps \texttt{free}, \texttt{malloc}, \texttt{calloc} and
+\texttt{realloc}. Next up support is initialized
+
 \begin{listing}[ht]
     \begin{lstlisting}[style=cstyle]
 rmw_uros_set_custom_transport(true, NULL, serial_open, serial_close,
