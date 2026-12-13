@@ -12,6 +12,7 @@
 \usepackage{csquotes}
 \usepackage{caption}
 \usepackage{float}
+\usepackage{placeins}
 \usepackage{wrapfig2}
 \usepackage{hyperref}
 \usepackage[capitalise,noabbrev]{cleveref}
@@ -45,7 +46,7 @@
 \definecolor{cPreprocessor}{rgb}{0.55, 0.25, 0.0}
 \definecolor{cLineNum}{rgb}{0.5, 0.5, 0.5}
 
-\lstset{
+\lstdefinestyle{cstyle}{
     language=C,
     backgroundcolor=\color{cBackground},
     basicstyle=\ttfamily\footnotesize,
@@ -90,8 +91,8 @@
     morestring=[b]"
 }
 
-% Global Listings Config for Haai
-\lstset{
+% Listings style for Haai
+\lstdefinestyle{haaistyle}{
     language=Haai,
     backgroundcolor=\color{haaiBG},
     basicstyle=\ttfamily\footnotesize,
@@ -150,8 +151,8 @@
   morestring=[b]`  % Template literals
 }
 
-% Global listings style
-\lstset{
+% Listings style for JavaScript
+\lstdefinestyle{jsstyle}{
   language=JavaScript,
   backgroundcolor=\color{jsbg},
   basicstyle=\ttfamily\small,
@@ -245,8 +246,8 @@
     {~>}{{{\color{cfrpoperator}$\rightsquigarrow$}}}2
 }
 
-% Style / Configuration
-\lstset{
+% Listings style for CFRP
+\lstdefinestyle{cfrpstyle}{
   language=CFRP,
   keywordstyle=[1]\color{cfrpkeyword}\bfseries,
   keywordstyle=[2]\color{cfrptype}\bfseries,
@@ -347,7 +348,26 @@
     {<-}{{$\leftarrow$}}2,
 }
 
-\lstset{style=rescala}
+% Common look of every listing; the language styles above add language and colours.
+% Each listing picks its language with [style=...] (cstyle, haaistyle, jsstyle,
+% EmFRPStyle, cfrpstyle, rescala) or [language=...] for ScalaLoci, Python and C++.
+\lstdefinestyle{basestyle}{
+    backgroundcolor=\color{cBackground},
+    basicstyle=\ttfamily\small,
+    numbers=left,
+    numbersep=8pt,
+    numberstyle=\tiny\color{cLineNum},
+    frame=single,
+    framerule=0.5pt,
+    rulecolor=\color{black!60},
+    captionpos=b,
+    breaklines=true,
+    keepspaces=true,
+    columns=fullflexible,
+    showstringspaces=false,
+    tabsize=2
+}
+\lstset{style=basestyle}
 
 % LTeX: dictionary+=Haai
 % LTeX: dictionary+=Gérard
@@ -389,6 +409,7 @@
 % LTeX: dictionary+=roscore
 % LTeX: dictionary+=XRCE
 % LTeX: dictionary+=XRCE-DDS
+% LTeX: dictionary+=DDS-XRCE
 % LTeX: dictionary+=DDS
 % LTeX: dictionary+=eProsima
 % LTeX: dictionary+=NuttX
@@ -482,7 +503,7 @@ the product of
 two elements would be written as shown in Listing~\ref{lst:imperative-product-sum}.
 \par
 \begin{listing}[ht]
-	\begin{lstlisting}[language=C]
+	\begin{lstlisting}[style=cstyle]
 int x = 5;
 int y = 10;
 int s = x + y;
@@ -521,7 +542,7 @@ As a preview, an example of how such a product and sum could be written in Haai 
 in Listing~\ref{lst:reactive-product-um}. Haai uses reactors as its native way
 of declaring a reactive program.
 \begin{listing}[ht]
-	\begin{lstlisting}[language=haai]
+	\begin{lstlisting}[style=haaistyle]
 (defr (product-sum x y)
     (def sum (+ x y))
     (def product (* x y))
@@ -665,7 +686,7 @@ sensor reads its pin, normalizes the read voltage into temperature and displays
 it on a screen. Any errors while displaying or sending are logged.
 \begin{listing}[ht]
     \centering
-	\begin{lstlisting}[language=JavaScript]
+	\begin{lstlisting}[style=jsstyle]
 readSensor((voltage) => {
     normalize(voltage, (temperature) => {
         display(temperature, (errors) => {
@@ -723,7 +744,7 @@ whenever \texttt{x} or \texttt{y} would change state, it would require manual
 recomputation of \texttt{s} as shown in
 \cref{lst:manual-recomputation-of-s-a-dependent-on-x}.
 \begin{listing}[ht]
-	\begin{lstlisting}[language=C]
+	\begin{lstlisting}[style=cstyle]
 int x = 5;
 int y = 10;
 int s = x + y;
@@ -762,7 +783,7 @@ callbacks. RP makes the data flow explicit~\cite{Larsen2021}.
     \label{fig:dag-for-automatic-sum}
 \end{figure}
 \begin{listing}[ht]
-	\begin{lstlisting}[language=REScala]
+	\begin{lstlisting}[style=rescala]
 def sum(a: Signal[Int], b: Signal[Int]): Signal[Int] = Signal { a.value + b.value}
 
 @main def demo(): Unit =
@@ -839,7 +860,7 @@ deployment of the \texttt{sum} reactor with the sources \texttt{time} and
 \texttt{10}, the sum is recomputed each time the value of the \texttt{time}
 signal changes.
 \begin{listing}[ht]
-	\begin{lstlisting}[language=haai]
+	\begin{lstlisting}[style=haaistyle]
 (defr (sum x y)
     (def s (+ x y))
     (out s))
@@ -951,7 +972,7 @@ used libraries. Afterwards, a single node is declared that periodically turns
 the heater on if the temperature is below 50 and off otherwise. Between pulses,
 the heater keeps its state~\cite{sawada2016emfrp}.
 \begin{listing}[ht]
-	\begin{lstlisting}[language=emfrp]
+	\begin{lstlisting}[style=EmFRPStyle]
 module Thermostat
 in
     temperature : Int,  # temp sensor
@@ -979,7 +1000,7 @@ code can interact with the hardware~\cite{sawada2016emfrp}. After the I/O code
 is filled in, the developer can use a C compiler targeting the platform to get
 the appropriate binary~\cite{sawada2016emfrp}.
 \begin{listing}[ht]
-	\begin{lstlisting}[language=c]
+	\begin{lstlisting}[style=cstyle]
 #include "Thermostat.h"
 void Input(int *temperature, int *pulse1min){
     /* Your code goes here ... */
@@ -1024,7 +1045,7 @@ additional annotation \texttt{Signal}. Wrapping base types or tuples of base
 types into a \texttt{Signal} type makes the size of signals predictable at
 compile time~\cite{suzuki_cfrp_embedded}.
 \begin{listing}[ht]
-    \begin{lstlisting}[language=cfrp]
+    \begin{lstlisting}[style=cfrpstyle]
 -- Including C++ header files
 %{
 #include "sensors.h"
@@ -1345,9 +1366,9 @@ written in C, with the rclc packages. Like rclcpp does for C++, together they
 form a complete client library for C~\cite{belsare2023microros}.
 \par
 To be able to provide all these major features, micro-ROS replaces DDS with
-XRCE-DDS, which is a variant of DDS for extremely resource-constrained
+DDS-XRCE, which is a variant of DDS for extremely resource-constrained
 environments~\cite{omg2020ddsxrce}. An agent running on a CPU bridges between
-XRCE-DDS and DDS, allowing MCUs to communicate with nodes running
+DDS-XRCE and DDS, allowing MCUs to communicate with nodes running
 ROS~\cite{belsare2023microros}.
 \par
 Unfortunately, micro-ROS cannot be used on every single microcontroller. As ROS
@@ -1385,7 +1406,7 @@ features~\cite{belsare2023microros}:
         processes. Since the program has to be flashed onto the microcontroller,
         the node composition of the micro-ROS program has to be known ahead of
         time, and thus at compile-time.
-	\item The XRCE-DDS standard defines no security and thus relies on the
+	\item The DDS-XRCE standard defines no security and thus relies on the
         mechanisms provided by the underlying transport medium. If the medium
         (e.g., UART) has no security, then the connection is not encrypted.
         Though for wired connections, this is generally considered acceptable.
@@ -1478,7 +1499,7 @@ later be collected by using \texttt{collect()} or \texttt{collectIfDone()} on
 the handle, as seen in
 \cref{lst:orocos-call-send-operation}~\cite{orocos_rtt_manual}.
 \begin{listing}[ht]
-	\begin{lstlisting}[language=C++, morekeywords={[2]TaskContext,OperationCaller,SendHandle,SendStatus,OwnThread,ClientThread}]
+	\begin{lstlisting}[style=cstyle, language=C++, morekeywords={[2]TaskContext,OperationCaller,SendHandle,SendStatus,OwnThread,ClientThread}]
 class Sorter : public RTT::TaskContext {
 public:
     uint32_t sorted_items = 0;
@@ -1504,7 +1525,7 @@ public:
 \end{listing}
 \par
 \begin{listing}[ht]
-	\begin{lstlisting}[language=C++, morekeywords={[2]TaskContext,OperationCaller,SendHandle,SendStatus,OwnThread,ClientThread}]
+	\begin{lstlisting}[style=cstyle, language=C++, morekeywords={[2]TaskContext,OperationCaller,SendHandle,SendStatus,OwnThread,ClientThread}]
     TaskContext* sorter = getPeer("sorter");
     OperationCaller<uint32_t(void)> getSortedCount = sorter->getOperation("getSortedCount");
 
@@ -1911,7 +1932,7 @@ declared. The difference is that in ScalaLoci cross-tier communication is
 explicit and in Haai the cross-tier communication is inferred by referencing a
 signal in a different tier than the signal was defined.
 \begin{listing}[ht]
-	\begin{lstlisting}[language=Haai, morekeywords={deftier}, otherkeywords={\#:in,\#:out}]
+	\begin{lstlisting}[style=haaistyle, morekeywords={deftier}, otherkeywords={\#:in,\#:out}]
 (deftier mcu
     (def pot1 potentiometer1)
     (def pot2 potentiometer2)
@@ -2005,7 +2026,7 @@ program, to simplify the compilation process, there cannot be more than one tier
 with the same identifier. Each tier can also declare its hardware inputs and
 outputs through identifiers as arguments to their respective keywords.
 \begin{listing}[ht]
-	\begin{lstlisting}[language=Haai, morekeywords={deftier}, otherkeywords={\#:in,\#:out}]
+	\begin{lstlisting}[style=haaistyle, morekeywords={deftier}, otherkeywords={\#:in,\#:out}]
 (deftier mcu #:in (potentiometer1 potentiometer2) #:out (screen-prod screen-sum)
     (def pot1 potentiometer1)
     (def pot2 potentiometer2)
@@ -2137,7 +2158,7 @@ run on any Remus VM and does not depend on a language. Since we want to port the
 Remus VM to C, understanding the ISA of Remus is necessary. To illustrate the
 bytecode, an example Haai program is introduced in \cref{lst:demo-program}.
 \begin{listing}[ht]
-    \begin{lstlisting}[language=Haai, morekeywords={deftier}, otherkeywords={\#:in,\#:out}]
+    \begin{lstlisting}[style=haaistyle, morekeywords={deftier}, otherkeywords={\#:in,\#:out}]
 (defr (product-sum x y)
     (def s (+ x y))
     (def p (* x y))
@@ -2212,19 +2233,8 @@ in \cref{lst:pc-tier-remus} in turn reads the latest value of \texttt{pot} suppl
 and supplies both as sources to the deployment of \texttt{product-sum} and invokes the reaction.
 Afterwards, the sinks of \texttt{product-sum} are read and sent back to the mcu by the
 \texttt{i-sink} instruction.
-\par
-Notably, the mcu reads \texttt{prod} and \texttt{sum} before they are
-computed by the pc. It does so because, within the dependency graph of the mcu,
-\texttt{prod} and \texttt{sum} do not depend on its own signals, which is why they can come first in a
-topological order. The dependency between \texttt{prod}, \texttt{sum} and the result of the
-reaction of \texttt{product-sum} on the pc only
-exists across the tiers. Consequently, the results of \texttt{product-sum} reach the mcu
-with a delay of at least one turn. This is deliberate, as in distributed systems,
-communication is often kept asynchronous for performance and
-decoupling~\cite{weisenburger2018scalaloci}, and non-blocking so a program can keep running despite another component
-failing~\cite{weisenburger2020survey}.
 \begin{listing}[ht]
-    \begin{lstlisting}[language=Haai]
+    \begin{lstlisting}[style=haaistyle]
 ((main@0-3 0 3
    #()
    #((i-lookup potentiometer)
@@ -2237,7 +2247,7 @@ failing~\cite{weisenburger2020survey}.
     \label{lst:mcu-tier-remus}
 \end{listing}
 \begin{listing}[ht]
-    \begin{lstlisting}[language=Haai]
+    \begin{lstlisting}[style=haaistyle]
 ((product-sum@2-2 2 2
    #((i-allocmono +@2-1)
      (i-allocmono *@2-1))
@@ -2266,15 +2276,109 @@ failing~\cite{weisenburger2020survey}.
     \label{lst:pc-tier-remus}
 \end{listing}
 \par
+Notably, the mcu reads \texttt{prod} and \texttt{sum} before they are
+computed by the pc. It does so because, within the dependency graph of the mcu,
+\texttt{prod} and \texttt{sum} do not depend on its own signals, which is why they can come first in a
+topological order. The dependency between \texttt{prod}, \texttt{sum} and the result of the
+reaction of \texttt{product-sum} on the pc only
+exists across the tiers. Consequently, the results of \texttt{product-sum} reach the mcu
+with a delay of at least one turn. This is deliberate, as in distributed systems,
+communication is often kept asynchronous for performance and
+decoupling~\cite{weisenburger2018scalaloci}, and non-blocking so a program can keep running despite another component
+failing~\cite{weisenburger2020survey}.
+\par
 How each tier behaves according to its ISA is now known; however, cross-tier
 communication is still opaque as the ISA treats cross-tier communication as
 traditional sinks and global signals, which they are not. Using the metadata generated
 from compiling a tiered Haai program, as shown in
 \cref{sec:extending-the-compiler}, we need to generate (micro-)ROS
-code that allows communication between ROS nodes through topics. However to know
-what to generate we first need to know how ROS and micro-ROS work with each other.
+code that allows communication between ROS nodes through topics. However, to know
+what to generate, we first need to know how ROS and micro-ROS work with each other.
+\FloatBarrier
 \section{ROS \& micro-ROS}
 \label{sec:ros-and-micro-ros}
+As mentioned in \cref{sec:ros}, a ROS 2 program consists of nodes. These nodes can
+communicate through different abstractions. Underneath these abstractions, ROS 2
+uses the Data Distribution Service (DDS) to communicate, which allows for
+peer-to-peer discovery~\cite{macenski2022robot}. However, micro-ROS nodes do not benefit from
+the peer-to-peer discovery as they have to use a resource-constrained
+version of DDS (DDS-XRCE)~\cite{omg2020ddsxrce} that only allows micro-ROS nodes to communicate with a
+bridge called the micro-ROS agent. This agent, which runs on a computer with an
+operating system, allows micro-ROS nodes to communicate with each other and with
+ROS 2 nodes~\cite{belsare2023microros}.
+\par
+Since micro-ROS nodes need the agent, a microcontroller running micro-ROS
+always needs a computer with an OS alongside it. This means that the
+architecture is at the very minimum split up into two parts. One part uses one of the
+ROS 2 client libraries in C, C++ or Python, DDS, its adapter, a micro-ROS
+agent, and runs an OS on a computer. The other part uses the micro-ROS client
+library in C, and Micro XRCE-DDS, eProsima's implementation of
+DDS-XRCE~\cite{belsare2023microros}, with its adapter to communicate with the agent,
+and runs on an RTOS or supported bare metal on a microcontroller as shown in
+\cref{fig:micro-ros-architecture}.
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{./images/micro-ros-architecture.drawio.pdf}
+    \caption{Architecture of micro-ROS and ROS 2}
+    \label{fig:micro-ros-architecture}
+\end{figure}
+\par
+Like most programs, ROS 2 and micro-ROS nodes have to be initialized. However,
+there are configurations that have to be shared between both: for instance, the transport and its settings between the
+agent and the micro-ROS node. Consider the following setup programs shown in
+\cref{lst:micro-ros-node} and \cref{lst:ros2-node}. \Cref{lst:micro-ros-node} sets up an example micro-ROS program over serial communication.
+Since micro-ROS does not know what the transport layer is, the developer is responsible for telling it how to send and receive
+bytes through \texttt{rmw\_uros\_set\_custom\_transport}. The developer has to tell micro-ROS
+whether to frame its messages, which is required when using a continuous stream
+of bytes (e.g., serial). Since serial communication over USB is used in this example, the
+messages have to be framed (the first argument). The second argument passes
+optional settings such as the agent's address when using UDP, or which UART to
+use when a board has several. Serial over USB requires neither, so it is left as
+\texttt{NULL}. The remaining arguments are the functions that open and close the transport and read from and write to it.
+\begin{listing}[ht]
+    \begin{lstlisting}[style=cstyle]
+rmw_uros_set_custom_transport(true, NULL, serial_open, serial_close,
+                              serial_write, serial_read);
+if (rmw_uros_ping_agent(1000, 120) != RCL_RET_OK)
+  return;
+
+rcl_allocator_t allocator = rcl_get_default_allocator();
+rclc_support_t support;
+rclc_support_init(&support, 0, NULL, &allocator);
+rcl_node_t node;
+rclc_node_init_default(&node, "mcu", "", &support);
+rclc_executor_t executor;
+rclc_executor_init(&executor, &support.context, n_handles, &allocator);
+/* publishers, subscriptions and their callbacks */
+
+while (true) {
+  rclc_executor_spin_some(&executor, 0);
+  /* Run the mcu tier one turn*/
+  sleep_ms(period);
+}\end{lstlisting}
+    \caption{Setting up a micro-ROS node in C (generated parts omitted)}
+    \label{lst:micro-ros-node}
+\end{listing}
+\begin{listing}[ht]
+    \begin{lstlisting}[style=cstyle]
+rcl_allocator_t allocator = rcl_get_default_allocator();
+rclc_support_t support;
+rclc_support_init(&support, 0, NULL, &allocator);
+rcl_node_t node;
+rclc_node_init_default(&node, "pc", "", &support);
+rclc_executor_t executor;
+rclc_executor_init(&executor, &support.context, n_handles, &allocator);
+/* publishers, subscriptions and their callbacks */
+
+while (true) {
+  rclc_executor_spin_some(&executor, 0);
+  /* run the pc tier one turn */
+  sleep_ms(period);
+}\end{lstlisting}
+    \caption{Setting up a ROS 2 node in C with rclc (generated parts omitted)}
+    \label{lst:ros2-node}
+\end{listing}
+\FloatBarrier
 \section{Mapping RP to ROS \& micro-ROS}
 \label{sec:mapping-rp-to-ros-and-micro-ros}
 \section{$\mu$-Remus: A C implementation}
