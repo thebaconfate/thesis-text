@@ -2346,7 +2346,11 @@ allocator, support, the node itself and the executor. Note that this is the only
 place that the ROS layer allocates memory. The allocator is a wrapper
 that tells rcl how to allocate memory. In this case we use the default one,
 which wraps \texttt{free}, \texttt{malloc}, \texttt{calloc} and
-\texttt{realloc}. Next up support is initialized
+\texttt{realloc}. Next up, support is initialized, it holds the context (The
+current ROS session ), the allocator previously initialized and a clock. During
+this step the connection with the agent is initialized. Using support a named
+node is created that is discoverable within a ROS 2 graph. Publishers and
+subscribers are created on a node, which will be used alongside topics.
 
 \begin{listing}[ht]
     \begin{lstlisting}[style=cstyle]
