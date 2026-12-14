@@ -2445,6 +2445,7 @@ As shown in
 \cref{fig:haai-product-sum-to-ros}, we can
 create a ROS graph with topics from a dependency graph of a Haai program.
 \label{sec:mapping-rp-to-ros-and-micro-ros}
+% TODO: show and explain the QoS snippet (haai_qos in the generated haai_ros.c: rmw_qos_profile_default with history keep-last, depth 1, reliable). Why: rclc_executor_spin_some delivers one message per subscription per call, oldest first, so with the default depth 10 a faster tier makes imports lag; depth 1 means a turn always uses the latest received value, like the Racket runner (drains the channel, latest value per signal wins). Test: ../.claude/executor-test/NOTES.md.
 \section{$\mu$-Remus: A C implementation}
 \label{sec:mu-remus-a-c-implementation}
 Before starting the implementation of $\mu$-Remus, some considerations have to
