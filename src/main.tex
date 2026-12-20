@@ -1369,7 +1369,8 @@ To be able to provide all these major features, micro-ROS replaces DDS with
 DDS-XRCE, which is a variant of DDS for extremely resource-constrained
 environments~\cite{omg2020ddsxrce}. An agent running on a CPU bridges between
 DDS-XRCE and DDS, allowing MCUs to communicate with nodes running
-ROS~\cite{belsare2023microros}.
+ROS~\cite{belsare2023microros}. Consequently, a computer running ROS 2 and the
+agent is required to run alongside a microcontroller running micro-ROS.
 \par
 Unfortunately, micro-ROS cannot be used on every single microcontroller. As ROS
 2 was initially developed for POSIX-based operating systems, some clock and
@@ -2142,6 +2143,13 @@ have to be written and maintained by hand. To solve these issues a new C
 implementation of Remus is presented: $\mu$-Remus.
 \chapter{$\mu$-Remus}
 \label{ch:mu-remus}
+The goal of this thesis is to write a reactive program
+from a single source to be distributed over microcontroller(s). In cref we
+discussed how to extend the Haai language to support hardware in- and outputs as
+well as how to split the program up by tier and how the cross-tier signals are
+written and compiled.
+% NOTE: Old text
+
 One of the goals is to be able to run a reactive program on a microcontroller.
 This has already been accomplished by a Rust port of the Remus VM. However,
 since we want to integrate Haai with the ROS ecosystem, a new C port of the VM
