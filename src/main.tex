@@ -2143,11 +2143,20 @@ have to be written and maintained by hand. To solve these issues a new C
 implementation of Remus is presented: $\mu$-Remus.
 \chapter{$\mu$-Remus}
 \label{ch:mu-remus}
-The goal of this thesis is to write a reactive program
-from a single source to be distributed over microcontroller(s). In cref we
-discussed how to extend the Haai language to support hardware in- and outputs as
+In \cref{ch:tierless-haai} we
+discussed how the Haai language is extended to support hardware inputs and outputs as
 well as how to split the program up by tier and how the cross-tier signals are
-written and compiled.
+written and compiled. The hardware inputs and outputs of each tier and cross-tier
+signals are written to a metadata file by the Remus compiler and the bytecode is
+split up per tier and written to the tiers' respective files. However, the
+bytecode still has to run on microcontrollers. There exists a Rust-based Remus
+VM that is able to run on microcontrollers~\cite{descheemaeker2023compilation},
+but it uses an outdated ISA, and micro-ROS does not officially support Rust:
+the bindings to its C API would have to be written and maintained by hand.
+The Racket-based Remus VM faces the same problem as Haskell-based RP
+languages. It requires shipping a runtime with the VM, which could exceed the
+memory limitations microcontrollers often have.
+
 % NOTE: Old text
 
 One of the goals is to be able to run a reactive program on a microcontroller.
