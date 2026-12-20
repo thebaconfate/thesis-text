@@ -2155,8 +2155,10 @@ but it uses an outdated ISA, and micro-ROS does not officially support Rust:
 the bindings to its C API would have to be written and maintained by hand.
 The Racket-based Remus VM faces the same problem as Haskell-based RP
 languages. It requires shipping a runtime with the VM, which could exceed the
-memory limitations microcontrollers often have.
+memory limitations microcontrollers often have. To solve these problems we
+present a new C-based Remus VM: $\mu$-Remus.
 
+$\mu$-Remus
 % NOTE: Old text
 
 One of the goals is to be able to run a reactive program on a microcontroller.
