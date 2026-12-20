@@ -2128,7 +2128,7 @@ generates IO skeleton code. The metadata will also be used to generate
 interfaces for the ROS communication, as will be shown in
 \cref{sec:haai-to-chaai}.
 \par
-Now that tierless programming is introduced in Haai and we can denote
+Now that tierless programming is introduced in Haai, and we can denote
 interactions with hardware, we still need somewhere to run the Remus bytecode.
 As we have discussed in \cref{sec:revisiting-the-problem-statement}, micro-ROS
 only provides an API in C. As a consequence, this makes the existing Remus
@@ -2143,35 +2143,45 @@ have to be written and maintained by hand. To solve these issues a new C
 implementation of Remus is presented: $\mu$-Remus.
 \chapter{$\mu$-Remus}
 \label{ch:mu-remus}
-In \cref{ch:tierless-haai} we
-discussed how the Haai language is extended to support hardware inputs and outputs as
-well as how to split the program up by tier and how the cross-tier signals are
-written and compiled. The hardware inputs and outputs of each tier and cross-tier
-signals are written to a metadata file by the Remus compiler and the bytecode is
-split up per tier and written to the tiers' respective files. However, the
-bytecode still has to run on microcontrollers. There exists a Rust-based Remus
-VM that is able to run on microcontrollers~\cite{descheemaeker2023compilation},
-but it uses an outdated ISA, and micro-ROS does not officially support Rust:
-the bindings to its C API would have to be written and maintained by hand.
-The Racket-based Remus VM faces the same problem as Haskell-based RP
-languages. It requires shipping a runtime with the VM, which could exceed the
-memory limitations microcontrollers often have. To solve these issues a new VM
-is required. The new VM has the following requirements:
+In \cref{ch:tierless-haai} we discussed how the Haai language is extended to
+support hardware inputs and outputs as well as how to split the program up by
+tier and how the cross-tier signals are written and compiled. The hardware
+inputs and outputs of each tier and cross-tier signals are written to a metadata
+file by the Remus compiler and the bytecode is split up per tier and written to
+the tiers' respective files. However, the bytecode still has to run on
+microcontrollers. There exists a Rust-based Remus VM that is able to run on
+microcontrollers~\cite{descheemaeker2023compilation}, but it uses an outdated
+ISA, and micro-ROS does not officially support Rust: the bindings to its C API
+would have to be written and maintained by hand. The Racket-based Remus VM faces
+the same problem as Haskell-based RP languages. It requires shipping a runtime
+with the VM, which could exceed the memory limitations microcontrollers often
+have. To solve these issues a new VM is required. The new VM has the following
+requirements:
 \begin{enumerate}
         \item Supports usage of the micro-ROS C API.
         \item Supports Remus bytecode with its current ISA.
         \item Has a limited memory footprint, known beforehand, so that the
             program does not run out of memory during runtime.
 \end{enumerate}
-We present a new Remus VM that meets these requirements: $\mu$-Remus. $\mu$-Remus
-will be introduced in the following sections. First, we analyse the current ISA
-to know what each instruction does. This is necessary to implement the
-handlers to execute the respective instructions. In addition, $\mu$-Remus tackles
-parsing the bytecode differently than the Rust-based Remus VM. The Rust-based
-VM is flashed once and receives the bytecode over a TCP connection, which it
-parses during initialization~\cite{descheemaeker2023compilation}. Instead, the bytecode is translated into a C struct
-representation of the bytecode and is shipped with $\mu$-Remus.
-
+We present a new Remus VM that meets these requirements: $\mu$-Remus. First, in
+\cref{sec:haai-and-remus}, we analyse the current ISA to know what each
+instruction does. This is necessary to implement how the VM executes each
+instruction. In addition, $\mu$-Remus tackles parsing the bytecode differently
+than the Rust-based Remus VM. The Rust-based VM is flashed once and receives the
+bytecode over a TCP connection, which it parses during
+initialization~\cite{descheemaeker2023compilation}. Instead, the bytecode is
+translated into C structs, which are shipped with $\mu$-Remus when it is flashed
+onto the microcontroller. This is done by a separate tool that not
+only produces these structs but also generates
+the code necessary for the cross-tier communication over ROS 2 and micro-ROS as
+well as the IO skeleton code. This tool is discussed at the end of the chapter, in
+\cref{sec:haai-to-chaai}, as it bridges the gap between the Remus bytecode and $\mu$-Remus. After
+the ISA, \cref{sec:ros-and-micro-ros} discusses the relevant ROS 2
+and micro-ROS parts, followed by \cref{sec:mapping-rp-to-ros-and-micro-ros}, which shows how the cross-tier signals
+are mapped onto ROS topics. These sections must be understood prior to building
+$\mu$-Remus since micro-ROS imposes limitations on its
+design, such as the size of the transport buffer and how incoming
+messages are delivered.
 
 %OLD TEXT
 
@@ -2355,8 +2365,7 @@ OS on a computer. The other part uses the micro-ROS client library in C, and
 Micro XRCE-DDS, eProsima's implementation of
 DDS-XRCE~\cite{belsare2023microros}, with its adapter to communicate with the
 agent, and runs on an RTOS or supported bare metal on a microcontroller as shown
-in
-\cref{fig:micro-ros-architecture}.
+in \cref{fig:micro-ros-architecture}.
 \begin{figure}[ht]
     \centering
     \includegraphics[width=0.8\textwidth]{./images/micro-ros-architecture.drawio.pdf}
