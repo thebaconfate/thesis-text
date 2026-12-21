@@ -2164,42 +2164,25 @@ requirements:
             program does not run out of memory during runtime.
 \end{enumerate}
 We present a new Remus VM that meets these requirements: $\mu$-Remus. First, in
-\cref{sec:haai-and-remus}, we analyse the current ISA to know what each
+\cref{sec:remus-bytecode}, we analyse the current ISA to know what each
 instruction does. This is necessary to implement how the VM executes each
-instruction. In addition, $\mu$-Remus tackles parsing the bytecode differently
-than the Rust-based Remus VM. The Rust-based VM is flashed once and receives the
-bytecode over a TCP connection, which it parses during
-initialization~\cite{descheemaeker2023compilation}. Instead, the bytecode is
-translated into C structs, which are shipped with $\mu$-Remus when it is flashed
-onto the microcontroller. This is done by a separate tool that not
-only produces these structs but also generates
-the code necessary for the cross-tier communication over ROS 2 and micro-ROS as
-well as the IO skeleton code. This tool is discussed at the end of the chapter, in
-\cref{sec:haai-to-chaai}, as it bridges the gap between the Remus bytecode and $\mu$-Remus. After
-the ISA, \cref{sec:ros-and-micro-ros} discusses the relevant ROS 2
-and micro-ROS parts, followed by \cref{sec:mapping-rp-to-ros-and-micro-ros}, which shows how the cross-tier signals
-are mapped onto ROS topics. These sections must be understood prior to building
-$\mu$-Remus since micro-ROS imposes limitations on its
-design, such as the size of the transport buffer and how incoming
-messages are delivered.
-
-%OLD TEXT
-
-
-One of the goals is to be able to run a reactive program on a microcontroller.
-This has already been accomplished by a Rust port of the Remus VM. However,
-since we want to integrate Haai with the ROS ecosystem, a new C port of the VM
-has to be created, as the microcontroller part of ROS (micro-ROS) only provides
-a C API. First, we need to understand the existing Remus ISA that Haai compiles
-to, in order to create the Remus VM in C. Then we need to see how ROS and
-micro-ROS interact with each other. This is important for the cross-tier
-communication. Afterwards, we will present how we map RP to ROS and micro-ROS,
-followed by the design and implementation of $\mu$-Remus and how the Remus
-bytecode gets compiled into a $\mu$-Remus-compatible program.
-\section{Haai \& Remus}
-\label{sec:haai-and-remus}
-As we know, Haai compiles to Remus bytecode, giving its portability as it can be
-run on any Remus VM and does not depend on a language. Since we want to port the
+instruction. After the ISA, \cref{sec:ros-and-micro-ros} discusses the relevant
+ROS 2 and micro-ROS parts, followed by
+\cref{sec:mapping-rp-to-ros-and-micro-ros}, which shows how the cross-tier
+signals are mapped onto ROS topics. These sections must be understood prior to
+building $\mu$-Remus since micro-ROS imposes limitations on its design, such as
+the size of the transport buffer and how incoming messages are delivered.
+Following these sections is \cref{sec:mu-remus-a-c-implementation}, which
+presents the implementation of $\mu$-Remus. Lastly, \cref{sec:haai-to-chaai}
+discusses a separate tool that translates the Remus bytecode into C structs,
+which are shipped with $\mu$-Remus when it is flashed onto the microcontroller.
+This is due to limitations introduced in \cref{sec:mu-remus-a-c-implementation}.
+In addition, the tool generates the necessary code for the cross-tier
+communication over ROS 2 and micro-ROS as well as the IO skeleton code.
+\section{Remus bytecode}
+\label{sec:remus-bytecode}
+Haai compiles to Remus bytecode, which makes it portable: the bytecode runs on
+any Remus VM, regardless of the language the VM was written in. Since we want to port the
 Remus VM to C, understanding the ISA of Remus is necessary. To illustrate the
 bytecode, an example Haai program is introduced in \cref{lst:demo-program}.
 \begin{listing}[ht]
@@ -2343,7 +2326,6 @@ generated from compiling a tiered Haai program, as shown in
 \cref{sec:extending-the-compiler}, we need to generate (micro-)ROS code that
 allows communication between ROS nodes through topics. However, to know what to
 generate, we first need to know how ROS and micro-ROS work with each other.
-\FloatBarrier
 \section{ROS \& micro-ROS}
 \label{sec:ros-and-micro-ros}
 As mentioned in \cref{sec:ros}, a ROS 2 program consists of nodes. These nodes
@@ -2484,11 +2466,207 @@ ros2 run micro_ros_agent micro_ros_agent serial --dev /dev/ttyACM0\end{lstlistin
 \end{listing}
 \FloatBarrier
 \section{Mapping RP to ROS \& micro-ROS}
-As shown in
-\cref{fig:haai-product-sum-to-ros}, we can
-create a ROS graph with topics from a dependency graph of a Haai program.
 \label{sec:mapping-rp-to-ros-and-micro-ros}
-% TODO: show and explain the QoS snippet (haai_qos in the generated haai_ros.c: rmw_qos_profile_default with history keep-last, depth 1, reliable). Why: rclc_executor_spin_some delivers one message per subscription per call, oldest first, so with the default depth 10 a faster tier makes imports lag; depth 1 means a turn always uses the latest received value, like the Racket runner (drains the channel, latest value per signal wins). Test: ../.claude/executor-test/NOTES.md.
+As shown in \cref{fig:haai-product-sum-to-ros}, we can create a ROS graph with
+topics from a dependency graph of a Haai program. Following the
+\cref{lst:demo-program} demo program example, constructing the ROS dependency
+graph would look as illustrated in \cref{fig:demo-in-ros}. The figure shows that
+the \texttt{mcu} node publishes to the \texttt{pot} topic, to which the
+\texttt{pc} node is subscribed. Likewise, the \texttt{pc} node publishes
+\texttt{sum} and \texttt{prod} as one message to the \texttt{sum}, \texttt{prod}
+topic. The \texttt{mcu} node in turn is subscribed to the \texttt{sum},
+\texttt{prod} topic. The program flows as follows: The potentiometer is read as
+input and saved as the \texttt{pot} signal. The value of the \texttt{pot} signal
+is published and read by its subscribers. The \texttt{pc} node reads the topic
+at the start of each turn, before the \texttt{product-sum} deployment reacts.
+Together with the \texttt{time} signal the \texttt{product-sum} deployment
+computes the \texttt{sum} and \texttt{prod} signals, which are published to
+their topic as a single message. The \texttt{mcu} node reads the message from
+the \texttt{sum}, \texttt{prod} topic and writes the values of these signals to
+the screen outputs.
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=\textwidth]{./images/demo-in-ros.drawio.pdf}
+    \caption{ROS graph of the demo program}
+    \label{fig:demo-in-ros}
+\end{figure}
+\par
+The flow shown in \cref{fig:demo-in-ros} has to be written in code for the program to work. To
+start, we write the interfaces so that the publishers and subscribers of the
+topics know the shape they publish or consume. As a prototype we will only
+support messages of 64-bit integers (int64). The choice of the interface lies
+in the way how we want to send messages between tiers. The options are as follows:
+\begin{enumerate}
+    \item An interface per signal. This is relatively easier to conceptually
+        reason about. Each signal is isolated and has its own interface and
+        therefore its topic. Consequently, each node that consumes a cross-tier
+        signal may have to subscribe to many different topics. This option
+        allows a one-to-many relationship but can lead to more synchronization
+        issues if the consuming node is subscribed to a lot of different topics,
+        as the cross-tier signals would be delivered across multiple messages.
+    \item An interface per link. This isolates the interface between tiers and
+        requires creating an interface per pair of tiers. This option still
+        bundles the published signals into a single message; however, it becomes a one-to-one relationship. Each additional subscriber
+        requires an additional topic to which the publishing node publishes. Whilst this is
+        doable for a program consisting of few tiers, it becomes unscalable when
+        the program consists of hundreds of tiers.
+    \item An interface per tier. This option keeps its one-to-many relationship
+        and leads to less synchronization issues as all the signals are bundled
+        into one message, instead of split into multiple messages as an
+        interface per signal. The caveat is that if a tier does not consume
+        the entire interface, these values should be ignored.
+\end{enumerate}
+Note that an interface can be reused for multiple topics and while it is
+technically possible for multiple tiers to publish to the same topic, this would
+lead to a program where a signal has values alternating between its publishers.
+To keep the interface a one-to-many relationship, as well as keeping the signals
+bundled in a single message, we chose an interface per tier. Ignoring a signal
+is a smaller trade-off than having to deal with multiple messages or managing
+many of topics. Consequently, the interfaces of the \texttt{mcu} and \texttt{pc} tiers are shown in
+\cref{lst:mcu-msg} and \cref{lst:pc-msg} respectively.
+\begin{listing}[ht]
+    \begin{lstlisting}[style=cstyle, language={}, morecomment={[l]\#}, morekeywords={int64}]
+# haai_demo_msgs/msg/Mcu.msg: the interface of the mcu tier
+int64 pot\end{lstlisting}
+    \caption{Message interface of the \texttt{mcu} tier}
+    \label{lst:mcu-msg}
+\end{listing}
+\begin{listing}[ht]
+    \begin{lstlisting}[style=cstyle, language={}, morecomment={[l]\#}, morekeywords={int64}]
+# haai_demo_msgs/msg/Pc.msg: the interface of the pc tier
+int64 sum
+int64 prod\end{lstlisting}
+    \caption{Message interface of the \texttt{pc} tier}
+    \label{lst:pc-msg}
+\end{listing}
+\par
+In \cref{lst:micro-ros-node,lst:ros2-node} we omitted the publishers, subscribers and topics.
+Since we have discussed the flow of these topics, we can write the code that implements
+this infrastructure. \Cref{lst:mcu-ros-pubsub} describes the code required for the \texttt{mcu} tier and \cref{lst:pc-ros-pubsub}
+the code for the \texttt{pc} tier. The topics communication abstraction works as follows:
+First, publishers are initialized and linked to a topic. A topic essentially is a
+uniquely named channel. Publishing to the same uniquely named channel implies
+publishing to the same topic, which is something we want to avoid when
+implementing an interface per tier. After initializing the publishers and
+linking to a topic, the subscribers subscribe to the topic and add a callback
+that can be invoked by calling \texttt{rclc\_executor\_spin\_some}, as shown in
+\cref{lst:micro-ros-node}.
+\par
+In addition, the program also requires setting a
+quality of service, which essentially boils down to setting the rules of
+delivery. The options are as follows: we can set the history to keep all or keep
+last. Keeping the last value
+drops the oldest value as the depth allows and keeping all keeps all values as
+long as memory allows. Depth is only relevant when keeping the last value and
+denotes how many messages are kept. The reliability allows
+developers to choose between a reliable (resend until received) or best effort
+(send once) reliability. The durability denotes which messages late subscribers
+get, only the new messages or the last depth messages. There is also deadline,
+which allows for a maximum amount of time between two messages. Lifespan,
+indicating how long a message stays valid for and liveliness with its lease
+duration that tells subscribers if a publisher is still alive. For this
+implementation we keep the default configuration for the liveliness, lifespan
+and deadline, as our program does not need different settings. The
+other options are deliberately chosen to only keep the last value with a depth
+of 1. The reason is so that nodes keep the most up-to-date value that was
+published, can react timely and do not have to work through a backlog of stale
+values first, turning their result stale as well. In addition, a reliable
+reliability policy guarantees delivery of messages, so that they are not lost, and a transient local durability
+makes sure late subscribers receive the last published message, as they would
+otherwise have to wait for a new message. The concrete setting can be found in
+\cref{lst:haai-qos}. This setting will be used for all tiers.
+\begin{listing}[ht]
+    \begin{lstlisting}[style=cstyle]
+rmw_qos_profile_t haai_qos(void) {
+    rmw_qos_profile_t qos = rmw_qos_profile_default;
+    qos.history = RMW_QOS_POLICY_HISTORY_KEEP_LAST;
+    qos.depth = 1;
+    qos.reliability = RMW_QOS_POLICY_RELIABILITY_RELIABLE;
+    qos.durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;
+    return qos;
+}
+
+rmw_qos_profile_t qos = haai_qos();\end{lstlisting}
+    \caption{The Quality of Service profile of every publisher and subscription}
+    \label{lst:haai-qos}
+\end{listing}
+\par
+In \cref{lst:mcu-ros-pubsub} the snippet
+initializes the publisher with \texttt{rclc\_publisher\_init}. However, to
+understand how a publisher or subscriber is initialized, we must first look at
+how ROS integrates its interfaces into the program. ROS 2 has a build tool
+called colcon that builds the interface package, which generates C headers and
+type support from the interfaces in \cref{lst:mcu-msg,lst:pc-msg}~\cite{colcon_docs,ros2_custom_interfaces}.
+% TODO: microcontroller side: micro-ROS is precompiled into a static library (libmicroros), so the interface package has to be included when that library is built (Pico: extra_packages, \cite{microros_pico_sdk}; general micro-ROS way: \cite{microros_custom_type}). Consequence: a change to the exports of any tier changes the interface package, so the library has to be rebuilt and the microcontroller reflashed.
+\texttt{haai\_demo\_msgs} is the name
+of the interface package that contains the interfaces of \cref{lst:mcu-msg,lst:pc-msg}, \texttt{msg} is the
+kind of interface that topics support and \texttt{Mcu} is the name of the
+message. These are used to initialize the publisher along with a ROS-provided
+macro to resolve the interface, the path of the interface and the declared
+quality of service. For the subscription of the \texttt{sum} and \texttt{prod} signals from the \texttt{pc}
+tier we also initialize a subscriber as well as a variable to which the message
+gets written. The initializer works analogously to the publisher. However,
+afterwards we add a callback to the executor and declare when the callback is
+invoked. In this case, we want to update the value of \texttt{incoming\_pc} only if there
+is new data available. Should there not be any new data, the old value would
+remain assigned. This callback is called when the executor spins, which is
+invoked with \texttt{rclc\_executor\_spin\_some} in the loop of \cref{lst:micro-ros-node}, before the tier runs its turn.
+% TODO: the three names (haai_demo_msgs, msg, Mcu) are the arguments of the macro ROSIDL_GET_MSG_TYPE_SUPPORT, which resolves them into the type support; that result is passed to rclc_publisher_init along with the topic name and the QoS. The text now reads as if the names and the macro were separate arguments (l. "These are used to initialize the publisher along with a ROS-provided macro").
+% TODO: say what the callback does: on_pc stores the received sum and prod as the tier's signals, so the next turn uses them (the link between ROS and the program; Listing lst:mcu-ros-pubsub).
+\begin{listing}[ht]
+    \begin{lstlisting}[style=cstyle]
+
+rcl_publisher_t publisher;
+rclc_publisher_init(&publisher, &node,
+                    ROSIDL_GET_MSG_TYPE_SUPPORT(haai_demo_msgs, msg, Mcu),
+                    "/haai/demo/mcu", &qos);
+
+rcl_subscription_t subscription_pc;
+haai_demo_msgs__msg__Pc incoming_pc;
+rclc_subscription_init(&subscription_pc, &node,
+                       ROSIDL_GET_MSG_TYPE_SUPPORT(haai_demo_msgs, msg, Pc),
+                       "/haai/demo/pc", &qos);
+
+void on_pc(const void *message) {
+    const haai_demo_msgs__msg__Pc *m = message;
+    /* store m->sum and m->prod as the signals sum and prod */
+}
+
+rclc_executor_add_subscription(&executor, &subscription_pc, &incoming_pc,
+                               &on_pc, ON_NEW_DATA);\end{lstlisting}
+    \caption{Publisher and subscription of the \texttt{mcu} tier}
+    \label{lst:mcu-ros-pubsub}
+\end{listing}
+\par
+The \texttt{pc} tier side of the code in \cref{lst:pc-ros-pubsub} is nearly identical to the \texttt{mcu} tier's code. The
+difference lies in the direction of the publishers, subscriptions and the message interface.
+\begin{listing}[ht]
+    \begin{lstlisting}[style=cstyle]
+
+rcl_publisher_t publisher;
+rclc_publisher_init(&publisher, &node,
+                    ROSIDL_GET_MSG_TYPE_SUPPORT(haai_demo_msgs, msg, Pc),
+                    "/haai/demo/pc", &qos);
+
+rcl_subscription_t subscription_mcu;
+haai_demo_msgs__msg__Mcu incoming_mcu;
+rclc_subscription_init(&subscription_mcu, &node,
+                       ROSIDL_GET_MSG_TYPE_SUPPORT(haai_demo_msgs, msg, Mcu),
+                       "/haai/demo/mcu", &qos);
+
+void on_mcu(const void *message) {
+    const haai_demo_msgs__msg__Mcu *m = message;
+    /* store m->pot as the signal pot */
+}
+
+rclc_executor_add_subscription(&executor, &subscription_mcu, &incoming_mcu,
+                               &on_mcu, ON_NEW_DATA);\end{lstlisting}
+    \caption{Publisher and subscription of the \texttt{pc} tier}
+    \label{lst:pc-ros-pubsub}
+\end{listing}
+% TODO explain a caveat about reading the latest value and that this part can be
+% edited as well just like the IO skeleton code.
+\FloatBarrier
 \section{$\mu$-Remus: A C implementation}
 \label{sec:mu-remus-a-c-implementation}
 Before starting the implementation of $\mu$-Remus, some considerations have to
