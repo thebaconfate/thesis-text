@@ -2677,34 +2677,55 @@ changed should the goals change.
 \FloatBarrier
 \section{$\mu$-Remus: A C implementation}
 \label{sec:mu-remus-a-c-implementation}
-Before starting the implementation of $\mu$-Remus, some considerations have to
-be made. Since the port is being built to support microcontrollers, we want to
+Before starting the implementation of $\mu$-Remus, two constraints that shape
+the design are discussed: how memory is allocated and how the program reaches
+the microcontroller. Afterwards, the implementation of $\mu$-Remus is discussed,
+including how the program and its values are represented and how the
+instructions are executed.
+\par
+First, since the port is being built to support microcontrollers, we want to
 avoid dynamic memory allocations during runtime, as this can cause the program
 to crash if the microcontroller runs out of memory. This means that all the
-necessary memory has to be allocated during initialization and the required
-memory should be known ahead of time.
+necessary memory has to be allocated during initialization or compilation and
+the required memory should be known ahead of time.
 \par
-Additionally, the Rust implementation receives the Remus bytecode as text and
-parses it on the fly. Achieving this is complicated in micro-ROS. First, the
+Second, the Rust implementation receives the Remus bytecode as text and
+parses it on the fly. Achieving this is complicated in micro-ROS. The
 transport buffer needs to fit the length of the text of the
-bytecode~\cite{microros_middleware_config}. Tests using the default
-configuration (buffers of $\approx$\,2\,KB) have shown that a message exceeding
-the limit is dropped and subsequent messages no longer arrive at all. Second,
-the memory for the received text has to be allocated
+bytecode~\cite{microros_middleware_config}. Tests using a micro-ROS client on
+the PC, configured like the default micro-ROS library of the Raspberry Pi Pico
+(a maximum transmission unit (MTU) of 512 bytes and a stream history of 4, thus
+an input buffer of 2048 bytes in total), showed that a string of 1987
+characters still arrived, but a longer one never did. In addition, messages
+sent afterwards no longer arrived on any topic. In
+addition, the memory for the received text has to be allocated
 beforehand~\cite{microros_type_memory}, meaning that the maximum length is fixed
 before the text is sent. This is not a problem if the program length does not
 exceed the maximum length. Exceeding the limit causes the text to be dropped
 with an error or the text to be empty without an error.
 \par
 The program could be split up to fit the size of the buffers and later combined,
-but this reintroduces the problem of memory allocation during runtime.
+but this reintroduces the problem of memory allocation during runtime, as a
+mechanism to reassemble the chunks would be necessary as well as the memory to
+fit the reassembled program.
 Consequently, for this prototype, the decision was made to include the Remus
-program with the VM during the flashing of the microcontroller, rather than
-parsing it on the fly like the Rust implementation. This adds another
-requirement when translating Remus bytecode and metadata to C: besides
-generating IO skeleton code and the ROS communication layer, we also have to
-compile the bytecode into C structs that the VM can interpret and use. This will
-be discussed in \cref{sec:rosco}.
+bytecode with the VM during the flashing of the microcontroller, rather than
+parsing it on the fly like the Rust implementation.
+\par
+Including the Remus bytecode with the VM gives two options. Either the bytecode
+is included as text and parsed during initialization, or the bytecode is
+translated to a C-compatible representation before compilation and included in
+the binaries. Including the bytecode as text would imply building a parser in C that
+would have to allocate memory for the parsed structures. The memory also has to be
+sized beforehand. Translating the bytecode to a C-compatible representation
+implies building a translation tool, but in return the size of every array is
+known beforehand. Since the translation tool can be run on a PC, we can use
+existing S-expression readers to simplify building the translation tool. In
+addition, the VM no longer has to be shipped with a parser and consequently
+loses the requirement of having to allocate memory for the parsed structures.
+Therefore, we decided to go for the second option: a translation tool. The implementation of
+this tool will be discussed in a later section, \cref{sec:rosco}.
+This decision shapes the design of $\mu$-Remus, which is discussed next.
 \section{Rosco}
 \label{sec:rosco}
 % TODO: write: the .remus files + metadata become linked C, io.h + skeleton, the ROS message package and a node per tier.
