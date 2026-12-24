@@ -2697,8 +2697,7 @@ the PC, configured like the default micro-ROS library of the Raspberry Pi Pico
 (a maximum transmission unit (MTU) of 512 bytes and a stream history of 4, thus
 an input buffer of 2048 bytes in total), showed that a string of 1987
 characters still arrived, but a longer one never did. In addition, messages
-sent afterwards no longer arrived on any topic. In
-addition, the memory for the received text has to be allocated
+sent afterwards no longer arrived on any topic. Furthermore, the memory for the received text has to be allocated
 beforehand~\cite{microros_type_memory}, meaning that the maximum length is fixed
 before the text is sent. This is not a problem if the program length does not
 exceed the maximum length. Exceeding the limit causes the text to be dropped
