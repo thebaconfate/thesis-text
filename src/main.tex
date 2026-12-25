@@ -2161,6 +2161,7 @@ requirements:
 \begin{enumerate}
         \item Supports usage of the micro-ROS C API.
         \item Supports Remus bytecode with its current ISA.
+        % TODO: too broad: the dynamic instructions are left out (see sec:mu-remus-a-c-implementation).
         \item Has a limited memory footprint, known beforehand, so that the
             program does not run out of memory during runtime.
 \end{enumerate}
@@ -2436,9 +2437,9 @@ transport settings of \cref{lst:micro-ros-node}, in this case USB serial.
 \par
 Now that the required setup code to initialize the ROS layer has been shown, we
 also need to map the reactive program to ROS and micro-ROS, as this will require
-initialization of the publishers, subscriptions and their callbacks. In \cref{lst:micro-ros-node} and
-\cref{lst:ros2-node}, this is the part marked by the comment
-\texttt{/* publishers, subscriptions and their callbacks */}.
+initialization of the publishers, subscriptions and their callbacks. In
+\cref{lst:micro-ros-node} and \cref{lst:ros2-node}, this is the part marked by
+the comment \texttt{/* publishers, subscriptions and their callbacks */}.
 \begin{listing}[ht]
     \begin{lstlisting}[style=cstyle]
 rcl_allocator_t allocator = rcl_get_default_allocator();
@@ -2492,11 +2493,12 @@ the screen outputs.
     \label{fig:demo-in-ros}
 \end{figure}
 \par
-The flow shown in \cref{fig:demo-in-ros} has to be written in code for the program to work. To
-start, we write the interfaces so that the publishers and subscribers of the
-topics know the shape they publish or consume. As a prototype we will only
-support messages of 64-bit integers (int64). The choice of the interface lies
-in the way how we want to send messages between tiers. The options are as follows:
+The flow shown in \cref{fig:demo-in-ros} has to be written in code for the
+program to work. To start, we write the interfaces so that the publishers and
+subscribers of the topics know the shape they publish or consume. As a prototype
+we will only support messages of 64-bit integers (int64). The choice of the
+interface lies in the way how we want to send messages between tiers. The
+options are as follows:
 \begin{enumerate}
     \item An interface per signal. This is relatively easier to conceptually
         reason about. Each signal is isolated and has its own interface and
@@ -2507,8 +2509,9 @@ in the way how we want to send messages between tiers. The options are as follow
         as the cross-tier signals would be delivered across multiple messages.
     \item An interface per link. This isolates the interface between tiers and
         requires creating an interface per pair of tiers. This option still
-        bundles the published signals into a single message; however, it becomes a one-to-one relationship. Each additional subscriber
-        requires an additional topic to which the publishing node publishes. Whilst this is
+        bundles the published signals into a single message; however, it becomes
+        a one-to-one relationship. Each additional subscriber requires an
+        additional topic to which the publishing node publishes. Whilst this is
         doable for a program consisting of few tiers, it becomes unscalable when
         the program consists of hundreds of tiers.
     \item An interface per tier. This option keeps its one-to-many relationship
@@ -2523,8 +2526,8 @@ lead to a program where a signal has values alternating between its publishers.
 To keep the interface a one-to-many relationship, as well as keeping the signals
 bundled in a single message, we chose an interface per tier. Ignoring a signal
 is a smaller trade-off than having to deal with multiple messages or managing
-many of topics. Consequently, the interfaces of the \texttt{mcu} and \texttt{pc} tiers are shown in
-\cref{lst:mcu-msg} and \cref{lst:pc-msg} respectively.
+many topics. Consequently, the interfaces of the \texttt{mcu} and \texttt{pc}
+tiers are shown in \cref{lst:mcu-msg} and \cref{lst:pc-msg} respectively.
 \begin{listing}[ht]
     \begin{lstlisting}[style=cstyle, language={}, morecomment={[l]\#}, morekeywords={int64}]
 # haai_demo_msgs/msg/Mcu.msg: the interface of the mcu tier
@@ -2541,40 +2544,40 @@ int64 prod\end{lstlisting}
     \label{lst:pc-msg}
 \end{listing}
 \par
-In \cref{lst:micro-ros-node,lst:ros2-node} we omitted the publishers, subscribers and topics.
-Since we have discussed the flow of these topics, we can write the code that implements
-this infrastructure. \Cref{lst:mcu-ros-pubsub} describes the code required for the \texttt{mcu} tier and \cref{lst:pc-ros-pubsub}
-the code for the \texttt{pc} tier. The topics communication abstraction works as follows:
-First, publishers are initialized and linked to a topic. A topic essentially is a
-uniquely named channel. Publishing to the same uniquely named channel implies
-publishing to the same topic, which is something we want to avoid when
-implementing an interface per tier. After initializing the publishers and
-linking to a topic, the subscribers subscribe to the topic and add a callback
-that can be invoked by calling \texttt{rclc\_executor\_spin\_some}, as shown in
-\cref{lst:micro-ros-node}.
+In \cref{lst:micro-ros-node,lst:ros2-node} we omitted the publishers,
+subscribers and topics. Since we have discussed the flow of these topics, we can
+write the code that implements this infrastructure. \Cref{lst:mcu-ros-pubsub}
+describes the code required for the \texttt{mcu} tier and
+\cref{lst:pc-ros-pubsub} the code for the \texttt{pc} tier. The topics
+communication abstraction works as follows: First, publishers are initialized
+and linked to a topic. A topic essentially is a uniquely named channel.
+Publishing to the same uniquely named channel implies publishing to the same
+topic, which is something we want to avoid when implementing an interface per
+tier. After initializing the publishers and linking to a topic, the subscribers
+subscribe to the topic and add a callback that can be invoked by calling
+\texttt{rclc\_executor\_spin\_some}, as shown in \cref{lst:micro-ros-node}.
 \par
-In addition, the program also requires setting a
-quality of service, which essentially boils down to setting the rules of
-delivery. The options are as follows: we can set the history to keep all or keep
-last. Keeping the last value
+In addition, the program also requires setting a quality of service, which
+essentially boils down to setting the rules of delivery. The options are as
+follows: we can set the history to keep all or keep last. Keeping the last value
 drops the oldest value as the depth allows and keeping all keeps all values as
 long as memory allows. Depth is only relevant when keeping the last value and
-denotes how many messages are kept. The reliability allows
-developers to choose between a reliable (resend until received) or best effort
-(send once) reliability. The durability denotes which messages late subscribers
-get, only the new messages or the last depth messages. There is also deadline,
-which allows for a maximum amount of time between two messages. Lifespan,
-indicating how long a message stays valid for and liveliness with its lease
-duration that tells subscribers if a publisher is still alive. For this
-implementation we keep the default configuration for the liveliness, lifespan
-and deadline, as our program does not need different settings. The
-other options are deliberately chosen to only keep the last value with a depth
-of 1. The reason is so that nodes keep the most up-to-date value that was
-published, can react timely and do not have to work through a backlog of stale
-values first, turning their result stale as well. In addition, a reliable
-reliability policy guarantees delivery of messages, so that they are not lost, and a transient local durability
-makes sure late subscribers receive the last published message, as they would
-otherwise have to wait for a new message. The concrete setting can be found in
+denotes how many messages are kept. The reliability allows developers to choose
+between a reliable (resend until received) or best effort (send once)
+reliability. The durability denotes which messages late subscribers get, only
+the new messages or the last depth messages. There is also deadline, which
+allows for a maximum amount of time between two messages. Lifespan, indicating
+how long a message stays valid for and liveliness with its lease duration that
+tells subscribers if a publisher is still alive. For this implementation we keep
+the default configuration for the liveliness, lifespan and deadline, as our
+program does not need different settings. The other options are deliberately
+chosen to only keep the last value with a depth of 1. The reason is so that
+nodes keep the most up-to-date value that was published, can react timely and do
+not have to work through a backlog of stale values first, turning their result
+stale as well. In addition, a reliable reliability policy guarantees delivery of
+messages, so that they are not lost, and a transient local durability makes sure
+late subscribers receive the last published message, as they would otherwise
+have to wait for a new message. The concrete setting can be found in
 \cref{lst:haai-qos}. This setting will be used for all tiers.
 \begin{listing}[ht]
     \begin{lstlisting}[style=cstyle]
@@ -2592,35 +2595,38 @@ rmw_qos_profile_t qos = haai_qos();\end{lstlisting}
     \label{lst:haai-qos}
 \end{listing}
 \par
-To understand how a publisher or subscriber is initialized, we must first look at
-how ROS integrates its interfaces into the program. ROS 2 has a build tool
+To understand how a publisher or subscriber is initialized, we must first look
+at how ROS integrates its interfaces into the program. ROS 2 has a build tool
 called colcon that builds the interface package, which generates C headers and
-type support from the interfaces in \cref{lst:mcu-msg,lst:pc-msg}~\cite{colcon_docs,ros2_custom_interfaces}.
+type support from the interfaces in
+\cref{lst:mcu-msg,lst:pc-msg}~\cite{colcon_docs,ros2_custom_interfaces}.
 micro-ROS instead is precompiled into a static library, so the interface package
-has to be included when that library is built~\cite{microros_pico_sdk}. Consequently, the library must be
-rebuilt and the microcontroller reflashed each time any tier changes the
-interface package.
+has to be included when that library is built~\cite{microros_pico_sdk}.
+Consequently, the library must be rebuilt and the microcontroller reflashed each
+time any tier changes the interface package.
 \par
-In \cref{lst:mcu-ros-pubsub} the snippet
-initializes the publisher with \texttt{rclc\_publisher\_init}. To send a message, a publisher needs the type support of its interface: the code
-that colcon generated to serialize and deserialize it. ROS provides the macro
-\texttt{ROSIDL\_GET\_MSG\_TYPE\_SUPPORT} to retrieve it, which takes three names:
-\texttt{haai\_demo\_msgs}, the interface package that contains the interfaces of
-\cref{lst:mcu-msg,lst:pc-msg}; \texttt{msg}, the kind of interface that topics
-use; and \texttt{Mcu}, the name of the message. \texttt{rclc\_publisher\_init}
-then takes the publisher, the node, this type support, the name of the topic and
-the quality of service of \cref{lst:haai-qos}.
+In \cref{lst:mcu-ros-pubsub} the snippet initializes the publisher with
+\texttt{rclc\_publisher\_init}. To send a message, a publisher needs the type
+support of its interface: the code that colcon generated to serialize and
+deserialize it. ROS provides the macro \texttt{ROSIDL\_GET\_MSG\_TYPE\_SUPPORT}
+to retrieve it, which takes three names: \texttt{haai\_demo\_msgs}, the
+interface package that contains the interfaces of \cref{lst:mcu-msg,lst:pc-msg};
+\texttt{msg}, the kind of interface that topics use; and \texttt{Mcu}, the name
+of the message. \texttt{rclc\_publisher\_init} then takes the publisher, the
+node, this type support, the name of the topic and the quality of service of
+\cref{lst:haai-qos}.
 \par
-For the subscription of the \texttt{sum} and \texttt{prod} signals from the \texttt{pc}
-tier we also initialize a subscriber as well as a variable to which the message
-gets written. The initializer works analogously to the publisher. However,
-afterwards we add a callback to the executor and declare when the callback is
-invoked. In this case, we want to update the value of \texttt{incoming\_pc} only if there
-is new data available. Should there not be any new data, the old value would
-remain assigned. This callback is called when the executor spins, which is
-invoked with \texttt{rclc\_executor\_spin\_some} in the loop of
-\cref{lst:micro-ros-node}, before the tier runs its turn. The callback itself
-saves the values locally as signals so the VM can use them when reacting.
+For the subscription of the \texttt{sum} and \texttt{prod} signals from the
+\texttt{pc} tier we also initialize a subscriber as well as a variable to which
+the message gets written. The initializer works analogously to the publisher.
+However, afterwards we add a callback to the executor and declare when the
+callback is invoked. In this case, we want to update the value of
+\texttt{incoming\_pc} only if there is new data available. Should there not be
+any new data, the old value would remain assigned. This callback is called when
+the executor spins, which is invoked with \texttt{rclc\_executor\_spin\_some} in
+the loop of \cref{lst:micro-ros-node}, before the tier runs its turn. The
+callback itself saves the values locally as signals so the VM can use them when
+reacting.
 \begin{listing}[ht]
     \begin{lstlisting}[style=cstyle]
 
@@ -2646,8 +2652,9 @@ rclc_executor_add_subscription(&executor, &subscription_pc, &incoming_pc,
     \label{lst:mcu-ros-pubsub}
 \end{listing}
 \par
-The \texttt{pc} tier side of the code in \cref{lst:pc-ros-pubsub} is nearly identical to the \texttt{mcu} tier's code. The
-difference lies in the direction of the publishers, subscriptions and the message interface.
+The \texttt{pc} tier side of the code in \cref{lst:pc-ros-pubsub} is nearly
+identical to the \texttt{mcu} tier's code. The difference lies in the direction
+of the publishers, subscriptions and the message interface.
 \begin{listing}[ht]
     \begin{lstlisting}[style=cstyle]
 
@@ -2689,19 +2696,19 @@ to crash if the microcontroller runs out of memory. This means that all the
 necessary memory has to be allocated during initialization or compilation and
 the required memory should be known ahead of time.
 \par
-Second, the Rust implementation receives the Remus bytecode as text and
-parses it on the fly. Achieving this is complicated in micro-ROS. The
-transport buffer needs to fit the length of the text of the
+Second, the Rust implementation receives the Remus bytecode as text and parses
+it on the fly. Achieving this is complicated in micro-ROS. The transport buffer
+needs to fit the length of the text of the
 bytecode~\cite{microros_middleware_config}. Tests using a micro-ROS client on
 the PC, configured like the default micro-ROS library of the Raspberry Pi Pico
 (a maximum transmission unit (MTU) of 512 bytes and a stream history of 4, thus
-an input buffer of 2048 bytes in total), showed that a string of 1987
-characters still arrived, but a longer one never did. In addition, messages
-sent afterwards no longer arrived on any topic. Furthermore, the memory for the received text has to be allocated
-beforehand~\cite{microros_type_memory}, meaning that the maximum length is fixed
-before the text is sent. This is not a problem if the program length does not
-exceed the maximum length. Exceeding the limit causes the text to be dropped
-with an error or the text to be empty without an error.
+an input buffer of 2048 bytes in total), showed that a string of 1987 characters
+still arrived, but a longer one never did. In addition, messages sent afterwards
+no longer arrived on any topic. Furthermore, the memory for the received text
+has to be allocated beforehand~\cite{microros_type_memory}, meaning that the
+maximum length is fixed before the text is sent. This is not a problem if the
+program length does not exceed the maximum length. Exceeding the limit causes
+the text to be dropped with an error or the text to be empty without an error.
 \par
 The program could be split up to fit the size of the buffers and later combined,
 but this reintroduces the problem of memory allocation during runtime, as a
@@ -2714,17 +2721,20 @@ parsing it on the fly like the Rust implementation.
 Including the Remus bytecode with the VM gives two options. Either the bytecode
 is included as text and parsed during initialization, or the bytecode is
 translated to a C-compatible representation before compilation and included in
-the binaries. Including the bytecode as text would imply building a parser in C that
-would have to allocate memory for the parsed structures. The memory also has to be
-sized beforehand. Translating the bytecode to a C-compatible representation
-implies building a translation tool, but in return the size of every array is
-known beforehand. Since the translation tool can be run on a PC, we can use
-existing S-expression readers to simplify building the translation tool. In
-addition, the VM no longer has to be shipped with a parser and consequently
-loses the requirement of having to allocate memory for the parsed structures.
-Therefore, we decided to go for the second option: a translation tool. The implementation of
-this tool will be discussed in a later section, \cref{sec:rosco}.
-This decision shapes the design of $\mu$-Remus, which is discussed next.
+the binaries. Including the bytecode as text would imply building a parser in C
+that would have to allocate memory for the parsed structures. The memory also
+has to be sized beforehand. Translating the bytecode to a C-compatible
+representation implies building a translation tool, but in return the size of
+every array is known beforehand. Since the translation tool can be run on a PC,
+we can use existing S-expression readers to simplify building the translation
+tool. In addition, the VM no longer has to be shipped with a parser and
+consequently loses the requirement of having to allocate memory for the parsed
+structures. Therefore, we decided to go for the second option: a translation
+tool. The implementation of this tool will be discussed in a later section,
+\cref{sec:rosco}. This decision shapes the design of $\mu$-Remus, which is
+discussed next.
+% TODO: say in this part that the dynamic instructions (i-makepoly, i-deploypoly, i-capture, i-reach) are left out of $\mu$-Remus, and why: a reactor only known at runtime cannot have its memory sized at compile time.
+\par
 \section{Rosco}
 \label{sec:rosco}
 % TODO: write: the .remus files + metadata become linked C, io.h + skeleton, the ROS message package and a node per tier.
@@ -2747,6 +2757,7 @@ This decision shapes the design of $\mu$-Remus, which is discussed next.
 % TODO: discuss the trade-off of implicit cross-tier communication: moving a def to another tier is easy, but the network cost of a crossing is hidden in the code (e.g. whether pot1/pot2 should be on the mcu).
 % TODO: future work: the cycle check only covers one program at compile time. Nodes deployed at runtime (other Haai programs or ROS nodes publishing/subscribing to the same topics) can still form a cycle across programs; preventing that needs a runtime or cross-program check.
 % TODO: future work: better cycle diagnostics. The toposort only reports that a cycle exists, not which signals form it; Tarjan's strongly connected components algorithm (already in the graph library) would name exactly the signals on the cycle and the tiers it spans.
+% TODO: future work: support the dynamic instructions (i-makepoly, i-deploypoly, i-capture, i-reach) in $\mu$-Remus, e.g. with a fixed upper bound on dynamic deployments. Mention the limitation: the title says higher-order.
 \backmatter%
 
 
