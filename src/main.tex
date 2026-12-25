@@ -2733,10 +2733,111 @@ structures. Therefore, we decided to go for the second option: a translation
 tool. The implementation of this tool will be discussed in a later section,
 \cref{sec:rosco}. This decision shapes the design of $\mu$-Remus, which is
 discussed next.
-% TODO: say in this part that the dynamic instructions (i-makepoly, i-deploypoly, i-capture, i-reach) are left out of $\mu$-Remus, and why: a reactor only known at runtime cannot have its memory sized at compile time.
 \par
+In \cref{sec:remus-bytecode} we discussed the ISA of Remus. Unfortunately, if
+$\mu$-Remus is to meet the requirement of knowing the required memory
+beforehand, we have to drop the instructions that require dynamic memory
+allocation during runtime. The first two instructions that are dropped are \texttt{i-makepoly} and
+\texttt{i-deploypoly}. Remember that \texttt{i-makepoly} creates a table and
+keeps track of which reactors have been deployed dynamically, and
+\texttt{i-deploypoly} uses that table to check whether a reactor has been
+deployed or not, adding the reactor to the table if it has not been deployed yet
+and deploying the reactor or reusing the existing deployment. As the number of
+deployments can grow arbitrarily large through, for example, passing a reactor
+as an argument to deploy itself continuously, we cannot determine its upper
+bound statically as we do not know the reactor prior to its deployment during
+runtime. In contrast, \texttt{i-allocmono} states which reactor it deploys, so
+all the memory required is known beforehand. During static analysis, we can
+follow the names of the reactors to determine if there is recursion and reject
+programs that contain it.
+\par
+As a consequence of dropping \texttt{i-makepoly} and \texttt{i-deploypoly}, \texttt{i-capture} and \texttt{i-reach}
+are dropped as well since they are only used in conjunction with \texttt{i-makepoly} and
+\texttt{i-deploypoly}, as they allow dynamically deployed reactors to use signals in their
+surrounding environments. Consequently, by dropping these four instructions,
+programs that run on $\mu$-Remus do not support passing reactors as values. This includes \texttt{if},
+as the Haai compiler compiles its branches to dynamically deployed reactors. However,
+\texttt{if*}, the reactor on which \texttt{if} is built, is still allowed. \texttt{if*}
+evaluates both branches and selects one of the results, so it is not constrained by the
+removal of the four instructions. Removing these four instructions leaves us with 10 instructions, all of which
+require a C representation.
+\par
+Before diving into the representation of the instructions, we have to know how
+the values are represented. Haai is dynamically typed but C is not. C is weakly but
+statically typed. This means that the types must be known at compile time,
+though we could cast types if necessary. To represent dynamic types in C we
+create a tagged struct, shown in \cref{lst:value-option}, that can represent all the different types through a
+union and decides the type through a tag. This includes null, which in this case
+would be the absence of a value denoted by the \texttt{VAL\_NONE} tag. Examples can be
+seen in \cref{lst:value-option-number,lst:value-option-none}. As a prototype we
+limit the types to null, integers, booleans and deployments, though more types
+could be added in the future.
+\begin{listing}[ht]
+    \begin{lstlisting}[style=cstyle]
+typedef enum { VAL_NONE, VAL_NUMBER, VAL_BOOLEAN, VAL_DEPLOYMENT } ValueTag;
+
+typedef union Value {
+    int64_t number;
+    bool boolean;
+    size_t deployment;
+} Value;
+
+typedef struct ValueOption {
+    ValueTag tag;
+    Value as;
+} ValueOption;\end{lstlisting}
+    \caption{The definition of \texttt{ValueOption}}
+    \label{lst:value-option}
+\end{listing}
+\begin{listing}[ht]
+    \begin{lstlisting}[style=cstyle]
+ValueOption temperature = {.tag = VAL_NUMBER, .as.number = 21};\end{lstlisting}
+    \caption{A number represented as a \texttt{ValueOption}}
+    \label{lst:value-option-number}
+\end{listing}
+\begin{listing}[ht]
+    \begin{lstlisting}[style=cstyle]
+ValueOption temperature = {.tag = VAL_NONE};\end{lstlisting}
+    \caption{The absence of a value represented as a \texttt{ValueOption}}
+    \label{lst:value-option-none}
+\end{listing}
+\par
+We start with \texttt{i-lookup}, which in Remus bytecode
+contains the name of a global signal. In $\mu$-Remus the instruction \texttt{InstrLookup} refers to
+the index of the signal, as these are kept in an array, whose size is known at
+compile time. \texttt{i-constant} remains similar, but its value is now a \texttt{ValueOption} wrapped in an
+\texttt{InstrConstant} struct.
+\par
+Contrary to the Racket and Rust implementations, which keep their
+collection of reactors in a hashmap, $\mu$-Remus keeps the
+reactors in an array, as it does with the signals, since the memory and indices of each reactor can be computed at compile time. This brings
+us to \texttt{i-allocmono}, which contains the name of the reactor to deploy in Remus bytecode. In $\mu$-Remus its instruction
+\texttt{InstrAllocMono} contains a reference to a reactor. The reference contains a tag
+denoting whether the reactor is a primitive reactor or a composite reactor, plus
+the index where the reactor can be found in the array of reactors. As in
+Racket and Rust, the VM has handlers for the primitive reactors, applying native
+\texttt{+} and \texttt{*} operations. In $\mu$-Remus this is no different. A
+composite tag instead delegates the execution to other instructions.
+\par
+\texttt{i-react}
+
+\begin{enumerate}
+    \item \texttt{i-lookup}
+    \item \texttt{i-constant}
+    \item \texttt{i-allocmono}
+    \item \texttt{i-react}
+    \item \texttt{i-consume}
+    \item \texttt{i-copy}
+    \item \texttt{i-sink}
+    \item \texttt{i-supply}
+    \item \texttt{i-write}
+    \item \texttt{i-write-once}
+\end{enumerate}
+\subsection{The VM}
+\label{sec:the-vm}
 \section{Rosco}
 \label{sec:rosco}
+% TODO: explain how Rosco computes the exact memory (follows the reactor names in i-allocmono from main, adds up the slots and deployments) and that this is also how it detects and rejects a reactor that deploys itself; the Haai compiler accepts such programs.
 % TODO: write: the .remus files + metadata become linked C, io.h + skeleton, the ROS message package and a node per tier.
 % TODO: explain the codegen here: each #:in/#:out name becomes a C function to fill in (haai_read_<name>, haai_write_<name>), so device code stays out of the runtime. Same approach as the EmFRP I/O skeleton (sec:emfrp).
 \chapter{Programming Robots with Reactors}
