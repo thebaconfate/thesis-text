@@ -2817,7 +2817,10 @@ denoting whether the reactor is a primitive reactor or a composite reactor, plus
 the index where the reactor can be found in the array of reactors. As in
 Racket and Rust, the VM has handlers for the primitive reactors, applying native
 \texttt{+} and \texttt{*} operations. In $\mu$-Remus this is no different. A
-composite tag instead delegates the execution to other instructions.
+composite tag instead delegates the execution to the deployment and reaction
+instructions of the reactor. Additionally, since both primitive and composite
+reactors are stored in separate arrays, the tag helps to differentiate in which array
+the lookup must be performed.
 \par
 \texttt{i-react}
 
